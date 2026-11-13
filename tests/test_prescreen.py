@@ -1,0 +1,218 @@
+"""预筛 + 同一处缺陷仲裁：不联网，用 Mock 客户端验证两道防重复的闸门。
+
+背景（线上实测问题）：
+- 每个子项单独提问，模型倾向「在这张图里找到本项缺陷」；
+- 结果一张图冒出两条问题，其中一条大类、小项都不对。
+
+两道闸门：
+1. 预筛：先 1 次调用问「画面里有没有这类设备」，没有就整类跳过；
+2. 仲裁：同一处缺陷（bbox 重合）被多个子项报出时只留最可信的一条。
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from io import BytesIO
+from pathlib import Path
+
+from PIL import Image
+
+from chem_inspect.check_items import build_prescreen_prompt, load_pilot_check_items
+from chem_inspect.contracts import (
+    Detection,
+    EngineInfo,
+    FrameRef,
+    HazardEvent,
+    Verdict,
+)
+from chem_inspect.llm.mock import MockClient
+from chem_inspect.pipeline import (
+    JudgeOutcome,
+    arbitrate_outcomes,
+    judge_frame_multi,
+    parse_prescreen_output,
+)
+from chem_inspect.prompt import load_taxonomy
+from chem_inspect.rules import RuleSet
+from chem_inspect.storage import LocalBlobStore
+
+RULES = RuleSet.from_yaml(Path("config/hazard_rules.yaml"))
+TAXONOMY = load_taxonomy(Path("config/hazard_taxonomy.yaml"))
+PILOT = load_pilot_check_items(Path("config"))
+
+
+def _image_bytes() -> bytes:
+    img = Image.effect_noise((320, 240), 40).convert("RGB")
+    buf = BytesIO()
+    img.save(buf, format="JPEG", quality=85)
+    return buf.getvalue()
+
+
+def _ref() -> FrameRef:
+    return FrameRef(
+        task_id="T-1",
+        point_id="WH-A-03",
+        captured_at=datetime.now(UTC),
+        frame_uri="local://raw/T-1/a.jpg",
+    )
+
+
+def _prescreen_json(*, present: list[str]) -> str:
+    return json.dumps(
+        {
+            "items": [
+                {"code": "CI-06", "present": "CI-06" in present, "reason": "mock"},
+                {"code": "CI-11", "present": "CI-11" in present, "reason": "mock"},
+            ]
+        },
+        ensure_ascii=False,
+    )
+
+
+def _run(tmp_path: Path, client: MockClient, trace: list[dict] | None = None):
+    assert PILOT is not None
+    return judge_frame_multi(
+        _image_bytes(),
+        frame_ref=_ref(),
+        point=None,
+        client=client,
+        rules=RULES,
+        taxonomy=TAXONOMY,
+        store=LocalBlobStore(tmp_path / "blobs"),
+        model="mock-vl",
+        check_items=PILOT,
+        trace_sink=trace,
+    )
+
+
+def test_prescreen_prompt_lists_anchors() -> None:
+    assert PILOT is not None
+    prompt = build_prescreen_prompt(PILOT.prescreen_anchors)
+    assert "预筛器" in prompt
+    assert "CI-06" in prompt and "CI-11" in prompt
+    assert "不判断缺陷" in prompt
+    # 不能带「只判断一个检查项」，否则模型会照子项契约回答
+    assert "只判断一个检查项" not in prompt
+
+
+def test_parse_prescreen_output_ignores_extra_fields() -> None:
+    parsed = parse_prescreen_output(
+        '{"items": [{"code": "CI-06", "present": true, "reason": "x", "extra": 1}]}'
+    )
+    assert parsed.items[0].code == "CI-06"
+    assert parsed.items[0].present is True
+
+
+def test_prescreen_skips_item_not_in_frame(tmp_path: Path) -> None:
+    """画面里只有法兰：防爆电气的 6 个子项一次都不调。"""
+    client = MockClient(prescreen_json=_prescreen_json(present=["CI-06"]))
+    trace: list[dict] = []
+    outcomes = _run(tmp_path, client, trace)
+
+    assert len(outcomes) == 3
+    assert {o.event.verdict.check_item_code for o in outcomes} == {"CI-06"}
+    # 1 次预筛 + 3 个子项
+    assert len(client.calls) == 4
+    dispatch = next(step for step in trace if step["step"] == "dispatch")
+    assert set(dispatch["sub_items"]) == {"6.11", "6.13", "6.9"}
+    prescreen = next(step for step in trace if step["step"] == "prescreen")
+    assert prescreen["kept"] == ["CI-06"]
+    assert prescreen["skipped"] == ["CI-11"]
+
+
+def test_prescreen_no_target_makes_no_further_calls(tmp_path: Path) -> None:
+    """画面里两个大类都没有：不硬找缺陷，出一条「无判定对象」转人工。"""
+    client = MockClient(prescreen_json=_prescreen_json(present=[]))
+    trace: list[dict] = []
+    outcomes = _run(tmp_path, client, trace)
+
+    assert len(client.calls) == 1
+    assert len(outcomes) == 1
+    verdict = outcomes[0].event.verdict
+    assert verdict.is_hazard is False
+    assert verdict.need_manual_review is True
+    assert verdict.reason.startswith("[预筛]")
+    assert outcomes[0].ok is True
+    assert any(step["step"] == "prescreen_skip" for step in trace)
+
+
+def test_prescreen_failure_falls_back_to_all_specs(tmp_path: Path) -> None:
+    """预筛解析失败不能把整帧判成「无目标」，必须退回全量判定。"""
+    client = MockClient(prescreen_json="not-json")
+    trace: list[dict] = []
+    outcomes = _run(tmp_path, client, trace)
+
+    assert len(outcomes) == 9
+    assert len(client.calls) == 1 + 9
+    prescreen = next(step for step in trace if step["step"] == "prescreen")
+    assert prescreen["ok"] is False
+    assert "JSONDecodeError" in prescreen["error"]
+
+
+def _hazard_outcome(
+    sub_code: str, confidence: float, bbox: list[float] | None
+) -> JudgeOutcome:
+    verdict = Verdict(
+        is_hazard=True,
+        hazard_type=f"CI-06/{sub_code}",
+        level="中",
+        confidence=confidence,
+        reason=f"{sub_code} 命中判据",
+        check_item_code="CI-06",
+        sub_item_code=sub_code,
+        check_item_name=f"法兰/{sub_code}",
+    )
+    detections = (
+        []
+        if bbox is None
+        else [
+            Detection(
+                hazard_type=f"CI-06/{sub_code}",
+                score=confidence,
+                bbox=bbox,
+                bbox_space="norm1000",
+            )
+        ]
+    )
+    event = HazardEvent(
+        frame_ref=_ref(),
+        verdict=verdict,
+        engine=EngineInfo(
+            model_id="mock-vl", prompt_version="pilot-v1", rule_version="test"
+        ),
+        detections=detections,
+    )
+    return JudgeOutcome(event=event)
+
+
+def test_arbitrate_merges_same_defect() -> None:
+    """同一处锈蚀被 6.11 和 6.9 各报一次 → 只留置信高的一条。"""
+    text = _hazard_outcome("6.11", 0.92, [100, 100, 300, 300])
+    seal = _hazard_outcome("6.9", 0.61, [110, 105, 305, 290])
+    outcomes = arbitrate_outcomes([text, seal], iou_threshold=0.5)
+
+    kept = [o for o in outcomes if o.event.verdict.is_hazard]
+    assert [o.event.verdict.sub_item_code for o in kept] == ["6.11"]
+    assert seal.event.verdict.is_hazard is False
+    assert seal.event.verdict.level is None
+    assert seal.event.verdict.need_manual_review is True
+    assert seal.event.verdict.reason.startswith("[重复判定·已并入 6.11")
+
+
+def test_arbitrate_keeps_two_distinct_defects() -> None:
+    """画面两端的两处不同缺陷不该被合并。"""
+    left = _hazard_outcome("6.11", 0.9, [0, 0, 200, 200])
+    right = _hazard_outcome("6.13", 0.85, [700, 700, 950, 950])
+    outcomes = arbitrate_outcomes([left, right], iou_threshold=0.5)
+    assert sum(1 for o in outcomes if o.event.verdict.is_hazard) == 2
+
+
+def test_arbitrate_keeps_hazards_without_bbox() -> None:
+    """没有 bbox 时无法判断是否同一处，保守起见都保留（各自转人工复核）。"""
+    first = _hazard_outcome("6.11", 0.7, None)
+    second = _hazard_outcome("6.13", 0.8, None)
+    outcomes = arbitrate_outcomes([first, second], iou_threshold=0.5)
+    assert sum(1 for o in outcomes if o.event.verdict.is_hazard) == 2
+
+

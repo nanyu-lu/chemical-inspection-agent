@@ -4,7 +4,10 @@ import type { TraceStep } from '../types'
 const STEP_META: Record<string, { label: string; color: string }> = {
   preprocess: { label: '预处理', color: 'gold' },
   quality_gate: { label: '质量门禁', color: 'orange' },
+  prescreen: { label: '适用性预筛', color: 'geekblue' },
+  prescreen_skip: { label: '预筛跳过', color: 'gray' },
   dispatch: { label: '判定调度', color: 'blue' },
+  arbitrate: { label: '重复判定仲裁', color: 'volcano' },
   roi: { label: 'ROI 裁剪', color: 'purple' },
   judge: { label: '模型判定', color: 'green' },
   verify: { label: '二次确认', color: 'magenta' },
@@ -81,6 +84,76 @@ function StepBody({ step }: { step: TraceStep }) {
           {((step.reasons as string[] | undefined) ?? []).join('；')}
         </Typography.Text>
       </Space>
+    )
+  }
+
+  if (step.step === 'prescreen') {
+    const ok = step.ok !== false
+    const items = Array.isArray(step.items) ? (step.items as Record<string, unknown>[]) : []
+    const kept = Array.isArray(step.kept) ? (step.kept as unknown[]).map(String) : []
+    const skipped = Array.isArray(step.skipped) ? (step.skipped as unknown[]).map(String) : []
+    return (
+      <div>
+        <Space size={6} wrap>
+          <Tag color={meta?.color}>{title}</Tag>
+          <Tag color={ok ? 'success' : 'error'}>
+            {ok ? '预筛完成' : '预筛失败·退回全量判定'}
+          </Tag>
+          {kept.map((code) => (
+            <Tag key={code} color="green">
+              {code} 在画面中
+            </Tag>
+          ))}
+          {skipped.map((code) => (
+            <Tag key={code}>{code} 跳过</Tag>
+          ))}
+          {typeof step.latency_ms === 'number' ? <Tag>{step.latency_ms} ms</Tag> : null}
+        </Space>
+        {ok ? (
+          <div style={{ marginTop: 6, fontSize: 12 }}>
+            {items.map((item) => (
+              <div key={String(item.code)}>
+                <Typography.Text type="secondary">{String(item.code)}：</Typography.Text>
+                {String(item.reason ?? '')}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <CodeBlock text={str(step.error)} />
+        )}
+      </div>
+    )
+  }
+
+  if (step.step === 'prescreen_skip') {
+    return (
+      <Space size={6} wrap>
+        <Tag color={meta?.color}>{title}</Tag>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {str(step.reason)}
+        </Typography.Text>
+      </Space>
+    )
+  }
+
+  if (step.step === 'arbitrate') {
+    const demoted = Array.isArray(step.demoted) ? (step.demoted as unknown[]).map(String) : []
+    return (
+      <div>
+        <Space size={6} wrap>
+          <Tag color={meta?.color}>{title}</Tag>
+          <Tag>
+            隐患 {String(step.hazards_before ?? '-')} → {String(step.hazards_after ?? '-')} 条
+          </Tag>
+          <Tag>bbox 重合阈值 {String(step.iou_threshold ?? '-')}</Tag>
+        </Space>
+        {demoted.length ? (
+          <div style={{ marginTop: 6, fontSize: 12 }}>
+            <Typography.Text type="secondary">并入的重复判定：</Typography.Text>
+            {demoted.join('、')}
+          </div>
+        ) : null}
+      </div>
     )
   }
 

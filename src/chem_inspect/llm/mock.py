@@ -12,6 +12,17 @@ import json
 from .base import LLMResult
 from .maas import MaasError
 
+DEFAULT_PRESCREEN_JSON = json.dumps(
+    {
+        "items": [
+            {"code": "CI-06", "present": True, "reason": "mock: 画面中部有法兰与周向螺栓"},
+            {"code": "CI-11", "present": True, "reason": "mock: 右侧有防爆接线盒"},
+        ]
+    },
+    ensure_ascii=False,
+)
+
+
 DEFAULT_SUB_ITEM_JSON = json.dumps(
     {
         "present": False,
@@ -67,6 +78,7 @@ class MockClient:
         *,
         sub_item_json: str = DEFAULT_SUB_ITEM_JSON,
         verify_json: str = DEFAULT_VERIFY_JSON,
+        prescreen_json: str = DEFAULT_PRESCREEN_JSON,
         fail_vision_times: int = 0,
         model: str = "mock-vl",
         latency_ms: int = 42,
@@ -74,6 +86,7 @@ class MockClient:
         self._vision_json = vision_json
         self._sub_item_json = sub_item_json
         self._verify_json = verify_json
+        self._prescreen_json = prescreen_json
         self._remaining_failures = fail_vision_times
         self._model = model
         self._latency = latency_ms
@@ -107,9 +120,13 @@ class MockClient:
             self._verify_json
             if "这一小块里" in prompt
             else (
-                self._sub_item_json
-                if "只判断一个检查项" in prompt
-                else self._vision_json
+                self._prescreen_json
+                if "预筛器" in prompt
+                else (
+                    self._sub_item_json
+                    if "只判断一个检查项" in prompt
+                    else self._vision_json
+                )
             )
         )
         return LLMResult(
@@ -123,6 +140,7 @@ class MockClient:
 
 
 __all__ = [
+    "DEFAULT_PRESCREEN_JSON",
     "DEFAULT_SUB_ITEM_JSON",
     "DEFAULT_VERIFY_JSON",
     "DEFAULT_VISION_JSON",

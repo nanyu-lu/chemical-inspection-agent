@@ -1,19 +1,29 @@
 # 45 项·第一批试点（接入 agent 用）
 # 只启用已有判据且已有离线基线的 2 项 / 9 个子项。
 # 其余 43 项仍 enabled: false，不参与线上判定。
-version: "2026-11-08.pilot.1"
+version: "2026-11-13.pilot.2"
 enabled: true
 prompt_version: "pilot-v1"
 criteria_ref: config/baseline_criteria.yaml
 
-# 单帧最多调用 9 次（每个子项 1 次）；超过则启动时报错，避免成本失控。
-max_calls_per_frame: 9
+# 单帧最多调用 10 次 = 1 次适用性预筛 + 9 个子项各 1 次；
+# 超过则启动时报错，避免成本失控。
+max_calls_per_frame: 10
 concurrency: 4
+
+# 预筛：先判断画面里有没有这类设备，没有就整类跳过（避免对着管道硬找法兰螺栓、
+# 避免把法兰缺陷记到画面里根本不存在的防爆电气名下）。
+prescreen: true
+# 仲裁：两个子项报出的 bbox 重合度 ≥ 该值时视为同一处缺陷，只保留置信最高的一条。
+dedupe_iou: 0.5
 
 items:
   - code: CI-06          # 法兰
+    # 预筛锚点：只有这些可见特征出现在画面里，才继续问 CI-06 的子项
+    anchor: 法兰（两片法兰对接的圆盘、周向一圈螺栓螺母、法兰接缝与密封面）
     sub_items: ["6.11", "6.13", "6.9"]
   - code: CI-11          # 防爆电气设备
+    anchor: 防爆电气（防爆接线盒、防爆格兰头、防爆灯、防爆开关、EX 铭牌）
     sub_items: ["11.1", "11.3", "11.4", "11.6", "11.7", "11.8"]
 
 note: >

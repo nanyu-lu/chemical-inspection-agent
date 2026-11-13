@@ -96,6 +96,7 @@ def _single_spec_bundle(base: PilotCheckItems, spec: SubItemSpec) -> PilotCheckI
         specs=(spec,),
         max_calls_per_frame=1,
         concurrency=1,
+        prescreen=False,
     )
 
 

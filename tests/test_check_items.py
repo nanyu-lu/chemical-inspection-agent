@@ -47,7 +47,10 @@ def test_load_pilot() -> None:
     assert PILOT.enabled is True
     assert len(PILOT.specs) == 9
     assert PILOT.item_count() == 2
-    assert PILOT.max_calls_per_frame == 9
+    # 1 次预筛 + 9 个子项
+    assert PILOT.max_calls_per_frame == 10
+    assert PILOT.prescreen is True
+    assert {code for code, _ in PILOT.prescreen_anchors} == {"CI-06", "CI-11"}
     assert {s.item_code for s in PILOT.specs} == {"CI-06", "CI-11"}
     assert {s.sub_code for s in PILOT.specs} == {
         "6.11", "6.13", "6.9", "11.1", "11.3", "11.4", "11.6", "11.7", "11.8"

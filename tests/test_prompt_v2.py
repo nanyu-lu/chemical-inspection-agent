@@ -81,12 +81,17 @@ class RecordingClient:
 
     def chat_vision(self, image: bytes, prompt: str, **kwargs: object) -> object:
         self.prompts.append(prompt)
+        if "预筛器" in prompt:
+            text = '{"items": [{"code": "CI-06", "present": true, "reason": "fake"}, ' \
+                '{"code": "CI-11", "present": true, "reason": "fake"}]}'
+        else:
+            text = '{"present": false, "confidence": 0.2, "evidence": "", ' \
+                '"bbox": null, "undecidable": false, "reason": ""}'
         return type(
             "R",
             (),
             {
-                "text": '{"present": false, "confidence": 0.2, "evidence": "", '
-                '"bbox": null, "undecidable": false, "reason": ""}',
+                "text": text,
                 "model": "fake",
                 "prompt_tokens": 1,
                 "completion_tokens": 1,
@@ -121,5 +126,8 @@ def test_pipeline_uses_configured_prompt_version(tmp_path: Path) -> None:
         model="fake",
         check_items=v2_pilot,
     )
-    assert len(client.prompts) == len(v2_pilot.specs)
-    assert all("【否定清单" in p for p in client.prompts)
+    assert len(client.prompts) == len(v2_pilot.specs) + 1  # +1 次预筛
+    assert sum("预筛器" in p for p in client.prompts) == 1
+    judge_prompts = [p for p in client.prompts if "预筛器" not in p]
+    assert len(judge_prompts) == len(v2_pilot.specs)
+    assert all("【否定清单" in p for p in judge_prompts)

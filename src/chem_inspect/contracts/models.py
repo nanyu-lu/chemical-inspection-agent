@@ -263,6 +263,28 @@ class VLJudgeOutput(BaseModel):
     other_observations: str = ""
 
 
+class PrescreenItem(BaseModel):
+    """预筛：某一检查大类在画面中是否真的出现。
+
+    单独一次调用先回答"图里有没有这类设备"，避免对不存在的设备硬找缺陷
+    （否则每个子项 prompt 都会倾向给出 present=true，造成重复与错归大类）。
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    code: str
+    present: bool = False
+    reason: str = ""
+
+
+class PrescreenOutput(BaseModel):
+    """预筛输出契约。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[PrescreenItem] = Field(default_factory=list)
+
+
 class SubItemVerdict(BaseModel):
     """45 项试点：单个子项的输出契约（一次调用只问一个子项）。"""
 

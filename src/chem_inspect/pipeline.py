@@ -20,13 +20,19 @@ from typing import Any
 from pydantic import ValidationError
 
 from . import imaging
-from .check_items import PilotCheckItems, SubItemSpec, build_sub_item_prompt
+from .check_items import (
+    PilotCheckItems,
+    SubItemSpec,
+    build_prescreen_prompt,
+    build_sub_item_prompt,
+)
 from .contracts import (
     Detection,
     EngineInfo,
     FrameRef,
     HazardEvent,
     NetworkMode,
+    PrescreenOutput,
     SubItemVerdict,
     UsageInfo,
     Verdict,
@@ -437,6 +443,123 @@ def judge_frame(
     return JudgeOutcome(event=event, raw_text=res.text, ok=True)
 
 
+def parse_prescreen_output(text: str) -> PrescreenOutput:
+    """解析预筛输出；结构不符按失败处理（上层退回全量判定）。"""
+    data = json.loads(_strip_fence(text))
+    return PrescreenOutput.model_validate(data)
+
+
+def _bbox_iou(a: list[float], b: list[float]) -> float:
+    """0~1000 相对坐标下的 IoU。"""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    iw, ih = max(0.0, ix2 - ix1), max(0.0, iy2 - iy1)
+    inter = iw * ih
+    if inter <= 0:
+        return 0.0
+    area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+    area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+    union = area_a + area_b - inter
+    return inter / union if union > 0 else 0.0
+
+
+def _first_bbox(outcome: JudgeOutcome) -> list[float] | None:
+    for det in outcome.event.detections:
+        if det.bbox:
+            return det.bbox
+    return None
+
+
+def arbitrate_outcomes(
+    outcomes: list[JudgeOutcome], *, iou_threshold: float = 0.5
+) -> list[JudgeOutcome]:
+    """同一处缺陷被多个子项同时判为隐患时，只保留最可信的一条。
+
+    背景：每个子项单独提问，模型会倾向"在这张图里找到本项缺陷"，于是同一处锈蚀
+    可能同时命中「6.11 法兰螺栓锈蚀」和「6.9 密封面介质痕迹」，甚至错记到大类下。
+    这里用 bbox 重合度做仲裁：重合度 ≥ 阈值视为同一处缺陷，只保留置信最高者，
+    其余降级为「重复判定」并强制人工复核（不静默丢弃，可回溯）。
+    """
+    hazards = [
+        o for o in outcomes if o.ok and o.event.verdict.is_hazard
+    ]
+    hazards.sort(key=lambda o: o.event.verdict.confidence, reverse=True)
+    kept: list[JudgeOutcome] = []
+    for outcome in hazards:
+        box = _first_bbox(outcome)
+        twin = None
+        if box is not None:
+            for other in kept:
+                other_box = _first_bbox(other)
+                if other_box is not None and _bbox_iou(box, other_box) >= iou_threshold:
+                    twin = other
+                    break
+        if twin is None:
+            kept.append(outcome)
+            continue
+        verdict = outcome.event.verdict
+        merged = verdict.model_copy(
+            update={
+                "is_hazard": False,
+                "hazard_type": None,
+                "level": None,
+                "need_manual_review": True,
+                "reason": (
+                    f"[重复判定·已并入 {twin.event.verdict.sub_item_code} "
+                    f"{twin.event.verdict.check_item_name}] {verdict.reason}"
+                )[:500],
+            }
+        )
+        outcome.event = outcome.event.model_copy(update={"verdict": merged})
+    return outcomes
+
+
+def _prescreen_outcome(
+    *,
+    frame_ref: FrameRef,
+    store: LocalBlobStore,
+    rules: RuleSet,
+    model: str,
+    network_mode: NetworkMode,
+    prompt_version: str,
+    work: Any,
+    work_bytes: bytes,
+    anchors: tuple[tuple[str, str], ...],
+) -> JudgeOutcome:
+    """画面里没有任何已启用大类的设备：不出隐患，转人工确认点位是否匹配。"""
+    event_id = new_event_id()
+    evidence = _save_evidence(
+        store, frame_ref, event_id, work, work_bytes, None, rules.crop_min_side_px
+    )
+    names = "、".join(f"{code} {anchor}" for code, anchor in anchors)
+    verdict = Verdict(
+        is_hazard=False,
+        confidence=0.0,
+        reason=(
+            f"[预筛] 画面中未出现已启用检查项的设备（{names}），"
+            "本帧没有可判对象，请确认点位与拍摄内容是否匹配"
+        ),
+        evidence_crop_uri=evidence,
+        need_manual_review=True,
+    )
+    event = HazardEvent(
+        event_id=event_id,
+        frame_ref=frame_ref,
+        verdict=verdict,
+        engine=EngineInfo(
+            model_id=model,
+            prompt_version=prompt_version,
+            rule_version=rules.version,
+            degraded=False,
+            network_mode=network_mode,
+        ),
+        usage=UsageInfo(latency_ms=0),
+    )
+    return JudgeOutcome(event=event, raw_text="", ok=True)
+
+
 def judge_frame_multi(
     image_bytes: bytes,
     *,
@@ -545,10 +668,68 @@ def judge_frame_multi(
     original = prepared.original
     roi_cache: dict[tuple[float, float, float, float, int], tuple[bytes, tuple[int, int, int, int]]] = {}
 
+    # ── 预筛：先问"图里有没有这类设备"，只对真的出现的大类跑子项 ──
+    # 不做这一步时，9 个子项各自都会倾向"在这张图里找到本项缺陷"，
+    # 结果是同一处缺陷被两个子项同时报出，甚至归到画面里根本没有的大类下。
+    specs: list[SubItemSpec] = list(check_items.specs)
+    if check_items.prescreen and len(check_items.prescreen_anchors) > 1 and specs:
+        prompt = build_prescreen_prompt(check_items.prescreen_anchors)
+        prescreen_ok = False
+        present_codes: set[str] = set()
+        prescreen_error = ""
+        try:
+            res = client.chat_vision(work_bytes, prompt, model=model, json_mode=True)
+            parsed_prescreen = parse_prescreen_output(res.text)
+            if not parsed_prescreen.items:
+                raise ValueError("预筛输出缺少 items，不能当作「无目标」")
+        except Exception as exc:  # noqa: BLE001 - 预筛失败退回全量，不阻断判定
+            prescreen_error = f"{type(exc).__name__}: {exc}"
+        else:
+            prescreen_ok = True
+            present_codes = {i.code for i in parsed_prescreen.items if i.present}
+            _trace(
+                trace_sink,
+                "prescreen",
+                ok=True,
+                model=res.model or model,
+                latency_ms=res.latency_ms,
+                items=[
+                    {"code": i.code, "present": i.present, "reason": i.reason[:120]}
+                    for i in parsed_prescreen.items
+                ],
+                kept=sorted(present_codes),
+                skipped=sorted(
+                    {s.item_code for s in specs} - present_codes
+                ),
+            )
+            if present_codes:
+                specs = [s for s in specs if s.item_code in present_codes]
+            else:
+                _trace(
+                    trace_sink,
+                    "prescreen_skip",
+                    reason="画面中没有已启用大类的设备，跳过全部子项调用",
+                )
+                return [
+                    _prescreen_outcome(
+                        frame_ref=frame_ref,
+                        store=store,
+                        rules=rules,
+                        model=res.model or model,
+                        network_mode=network_mode,
+                        prompt_version=check_items.prompt_version,
+                        work=work,
+                        work_bytes=work_bytes,
+                        anchors=check_items.prescreen_anchors,
+                    )
+                ]
+        if not prescreen_ok:
+            _trace(trace_sink, "prescreen", ok=False, error=prescreen_error)
+
     _trace(
         trace_sink,
         "dispatch",
-        sub_items=[spec.sub_code for spec in check_items.specs],
+        sub_items=[spec.sub_code for spec in specs],
         prompt_version=check_items.prompt_version,
         concurrency=check_items.concurrency,
         max_calls=check_items.max_calls_per_frame,
@@ -790,7 +971,24 @@ def judge_frame_multi(
         return JudgeOutcome(event=event, raw_text=res.text, ok=True)
 
     with ThreadPoolExecutor(max_workers=check_items.concurrency) as pool:
-        outcomes = list(pool.map(run_one, check_items.specs))
+        outcomes = list(pool.map(run_one, specs))
+    # 仲裁：同一处缺陷被多个子项同时判为隐患时，只保留最可信的一条
+    before = sum(1 for o in outcomes if o.ok and o.event.verdict.is_hazard)
+    arbitrate_outcomes(outcomes, iou_threshold=check_items.dedupe_iou)
+    after = sum(1 for o in outcomes if o.ok and o.event.verdict.is_hazard)
+    if before != after:
+        _trace(
+            trace_sink,
+            "arbitrate",
+            iou_threshold=check_items.dedupe_iou,
+            hazards_before=before,
+            hazards_after=after,
+            demoted=[
+                o.event.verdict.sub_item_code
+                for o in outcomes
+                if o.event.verdict.reason.startswith("[重复判定")
+            ],
+        )
     if meter is not None and meter.lookup(frame_ref.point_id) is not None:
         outcomes.append(
             _meter_outcome(
@@ -811,9 +1009,11 @@ def judge_frame_multi(
 __all__ = [
     "JudgeOutcome",
     "TraceList",
+    "arbitrate_outcomes",
     "judge_frame",
     "judge_frame_multi",
     "parse_judge_output",
+    "parse_prescreen_output",
     "parse_sub_item_output",
 ]
 

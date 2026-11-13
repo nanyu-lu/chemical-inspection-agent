@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -35,6 +36,17 @@ HAZARD_JSON = json.dumps(
         "bbox": [400, 300, 600, 500],
         "undecidable": False,
         "reason": "",
+    },
+    ensure_ascii=False,
+)
+
+
+PRESCREEN_JSON = json.dumps(
+    {
+        "items": [
+            {"code": "CI-06", "present": True, "reason": "画面中央有法兰与周向螺栓"},
+            {"code": "CI-11", "present": True, "reason": "左侧有防爆接线盒"},
+        ]
     },
     ensure_ascii=False,
 )
@@ -131,7 +143,12 @@ class MixedClient:
     def chat_vision(self, image: bytes, prompt: str, **kwargs: object) -> object:
         model = str(kwargs.get("model", ""))
         self.calls.append(model)
-        text = self.verify_text if "这一小块里" in prompt else HAZARD_JSON
+        if "这一小块里" in prompt:
+            text = self.verify_text
+        elif "预筛器" in prompt:
+            text = PRESCREEN_JSON
+        else:
+            text = HAZARD_JSON
         return type(
             "R",
             (),
@@ -156,6 +173,9 @@ def _ref() -> FrameRef:
 
 def _run(tmp_path: Path, client, verify_model: str | None):
     assert PILOT is not None
+    # 关闭 bbox 仲裁：本文件只验证 "裁剪-复核" 行为，mock 的 9 个子项共用同一 bbox，
+    # 开着仲裁会把它们并成一条，掩盖复核逻辑。
+    pilot = replace(PILOT, dedupe_iou=2.0)
     return judge_frame_multi(
         _frame(),
         frame_ref=_ref(),
@@ -165,7 +185,7 @@ def _run(tmp_path: Path, client, verify_model: str | None):
         taxonomy=TAXONOMY,
         store=LocalBlobStore(tmp_path / "blobs"),
         model="qwen3-vl-plus",
-        check_items=PILOT,
+        check_items=pilot,
         verify_model=verify_model,
     )
 
@@ -178,7 +198,7 @@ def test_verify_rejection_downgrades_hazard(tmp_path: Path) -> None:
     client = MixedClient(reject)
     outcomes = _run(tmp_path, client, "qwen3.5-omni-plus")
 
-    assert client.calls.count("qwen3-vl-plus") == len(PILOT.specs)
+    assert client.calls.count("qwen3-vl-plus") == len(PILOT.specs) + 1  # +1 次预筛
     assert client.calls.count("qwen3.5-omni-plus") > 0
 
     downgraded = [
@@ -207,7 +227,7 @@ def test_verify_confirmation_keeps_hazard(tmp_path: Path) -> None:
 def test_verify_disabled_makes_no_extra_calls(tmp_path: Path) -> None:
     client = MixedClient("{}")
     outcomes = _run(tmp_path, client, None)
-    assert len(client.calls) == len(PILOT.specs)
+    assert len(client.calls) == len(PILOT.specs) + 1  # 预筛 1 次 + 9 个子项
     assert all(m == "qwen3-vl-plus" for m in client.calls)
     assert any(o.event.verdict.is_hazard for o in outcomes)
 

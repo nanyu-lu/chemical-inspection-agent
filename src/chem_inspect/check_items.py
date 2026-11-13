@@ -42,6 +42,12 @@ class PilotCheckItems:
     specs: tuple[SubItemSpec, ...]
     max_calls_per_frame: int
     concurrency: int
+    # 先花 1 次调用判断"画面里有没有这类设备"，没有就跳过该大类所有子项
+    prescreen: bool = True
+    # 同一处缺陷被多个子项同时判为隐患时的 bbox 重合阈值（0~1）
+    dedupe_iou: float = 0.5
+    # 预筛用的大类锚点：(item_code, 可见主体描述)
+    prescreen_anchors: tuple[tuple[str, str], ...] = field(default_factory=tuple)
 
     @property
     def enabled(self) -> bool:
@@ -154,12 +160,24 @@ def load_pilot_check_items(config_dir: Path) -> PilotCheckItems | None:
         )
     concurrency = max(1, min(8, int(pilot.get("concurrency", 4))))
 
+    anchors: list[tuple[str, str]] = []
+    for item_code, entries in enabled.items():
+        item = entries[0][2]["item"]
+        cfg = next(
+            (c for c in pilot.get("items", []) if str(c.get("code")) == item_code), {}
+        )
+        anchor = _text(cfg.get("anchor")) or _text(item.get("name")) or item_code
+        anchors.append((item_code, anchor))
+
     return PilotCheckItems(
         version=str(pilot.get("version", "unknown")),
         prompt_version=str(pilot.get("prompt_version", "pilot-v1")),
         specs=tuple(specs),
         max_calls_per_frame=max_calls,
         concurrency=concurrency,
+        prescreen=bool(pilot.get("prescreen", True)),
+        dedupe_iou=float(pilot.get("dedupe_iou", 0.5)),
+        prescreen_anchors=tuple(anchors),
     )
 
 
@@ -236,6 +254,38 @@ def _build_v2(spec: SubItemSpec, boundary: str) -> str:
 """
 
 
+PRESCREEN_OUTPUT_SPEC = (
+    '{"items": [{"code": "CI-06", "present": false, "reason": ""}]}'
+)
+
+
+def build_prescreen_prompt(anchors: tuple[tuple[str, str], ...]) -> str:
+    """预筛提示词：先回答画面里到底有没有这类设备。
+
+    与子项提示词的区别（也是它的价值）：
+    - 不预设缺陷，只回答"这类设备在不在画面里"；
+    - 一次覆盖全部启用大类，成本 1 次调用；
+    - 返回 present=false 的大类，其子项不再调用，从源头避免"对着管道硬找法兰螺栓"
+      和"把法兰缺陷记到防爆电气名下"。
+    """
+    lines = "\n".join(f"- {code}：{anchor}" for code, anchor in anchors)
+    return f"""你是化工巡检图像预筛器。只判断画面里出现了哪些设备大类，不判断缺陷。
+
+候选大类（code：可见主体）：
+{lines}
+
+判断规则：
+1. 必须能在画面里指出该设备本体或其特征部位（如法兰圆盘与周向螺栓、防爆接线盒与格兰头）。
+2. 只拍到管道、支架、地面、墙面、人员等背景 → 该类 present=false。
+3. 设备被完全遮挡或小到无法辨认 → present=false。
+4. 图片可能带人工红圈、箭头、水印：这些是标注，不是设备，也不能作为 present=true 的依据。
+5. 每类都要给出结论，不要遗漏；reason 用一句话写依据（画面哪个位置看到了什么）。
+
+只输出严格 JSON，不要 markdown、不要解释：
+{PRESCREEN_OUTPUT_SPEC}
+"""
+
+
 def build_sub_item_prompt(
     spec: SubItemSpec,
     point: dict[str, Any] | None = None,
@@ -255,10 +305,12 @@ def build_sub_item_prompt(
 
 
 __all__ = [
+    "PRESCREEN_OUTPUT_SPEC",
     "PROMPT_V1",
     "PROMPT_V2",
     "PilotCheckItems",
     "SubItemSpec",
+    "build_prescreen_prompt",
     "build_sub_item_prompt",
     "load_pilot_check_items",
 ]
