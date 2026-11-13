@@ -6,11 +6,9 @@ import {
   BarChartOutlined,
   CommentOutlined,
   UnorderedListOutlined,
-  UploadOutlined,
 } from '@ant-design/icons'
 import { api } from './api'
 import type { Health } from './types'
-import UploadPage from './pages/UploadPage'
 import ChatPage from './pages/ChatPage'
 import TasksPage from './pages/TasksPage'
 import TaskDetailPage from './pages/TaskDetailPage'
@@ -21,7 +19,6 @@ const { Header, Content, Sider } = Layout
 
 const NAV = [
   { key: '/', icon: <CommentOutlined />, label: <Link to="/">对话巡检</Link> },
-  { key: '/upload', icon: <UploadOutlined />, label: <Link to="/upload">上传巡检</Link> },
   { key: '/tasks', icon: <UnorderedListOutlined />, label: <Link to="/tasks">巡检任务</Link> },
   { key: '/board', icon: <AlertOutlined />, label: <Link to="/board">隐患看板</Link> },
   { key: '/stats', icon: <BarChartOutlined />, label: <Link to="/stats">统计</Link> },
@@ -85,7 +82,7 @@ export default function App() {
             )}
             <Routes>
               <Route path="/" element={<ChatPage />} />
-              <Route path="/upload" element={<UploadPage />} />
+              <Route path="/upload" element={<Navigate to="/" replace />} />
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
               <Route path="/board" element={<BoardPage />} />

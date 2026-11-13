@@ -313,24 +313,34 @@ export default function ChatPage() {
         </div>
 
         <div className="chat-composer">
-          <Space.Compact style={{ width: '100%' }}>
+          <Upload.Dragger
+            multiple
+            accept="image/*"
+            showUploadList={false}
+            beforeUpload={(file) => {
+              setFiles((prev) => [...prev, file as File])
+              return false
+            }}
+            style={{ background: '#fafafa' }}
+          >
+            <p className="ant-upload-drag-icon" style={{ marginBottom: 4 }}>
+              <PictureOutlined style={{ fontSize: 26, color: '#1677ff' }} />
+            </p>
+            <p className="ant-upload-text" style={{ marginBottom: 2 }}>
+              拖拽巡检图片到这里，或点击选择
+            </p>
+            <p className="ant-upload-hint" style={{ marginBottom: 0 }}>
+              支持多张；每张会跑 9 个子项
+            </p>
+          </Upload.Dragger>
+
+          <Space.Compact style={{ width: '100%', marginTop: 8 }}>
             <Select
               value={pointId}
               onChange={setPointId}
               style={{ width: 240 }}
               options={points.map((p) => ({ value: p.id, label: `${p.id} · ${p.name}` }))}
             />
-            <Upload
-              multiple
-              accept="image/*"
-              showUploadList={false}
-              beforeUpload={(file) => {
-                setFiles((prev) => [...prev, file as File])
-                return false
-              }}
-            >
-              <Button icon={<PictureOutlined />}>选择图片</Button>
-            </Upload>
             <Input
               readOnly
               value={
@@ -340,6 +350,7 @@ export default function ChatPage() {
               }
               style={{ flex: 1 }}
             />
+            {files.length > 0 && <Button onClick={() => setFiles([])}>清空</Button>}
             <Button
               type="primary"
               icon={<SendOutlined />}
@@ -350,8 +361,9 @@ export default function ChatPage() {
               发送识别
             </Button>
           </Space.Compact>
+
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            每张图会跑 9 个子项（约 9 次模型调用、8~15 秒），判为隐患还会追加一次换模型复核。
+            每张图约 9 次模型调用、8~15 秒；判为隐患会再追加一次换模型复核。
           </Typography.Text>
         </div>
       </section>
