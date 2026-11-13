@@ -148,6 +148,7 @@ def register_detect_routes(app: FastAPI) -> None:
                 network_mode=ctx.settings.network_mode,
                 long_side=ctx.settings.max_long_side,
                 quality_gate=ctx.settings.quality_gate_enabled,
+                roi=ctx.roi,
             )
         except Exception as exc:  # noqa: BLE001 - 计算异常也不能让平台拿到假码
             return fail(f"识别异常：{exc}")

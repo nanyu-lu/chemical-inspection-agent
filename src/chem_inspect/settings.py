@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # 图像质量门禁：模糊/过暗/过曝/对比度过低/分辨率过低 → 直接「需重拍」，不调用模型
     quality_gate_enabled: bool = True
 
+    # ROI 裁剪复判：命中 config/point_roi.yaml 时从原图裁出区域放大后再判
+    roi_enabled: bool = True
+
     # 图像/视频
     max_long_side: int = 1280   # 小目标（安全帽）需要足够分辨率，别压太狠
     video_fps: float = 0.5      # 视频抽帧频率（帧/秒）

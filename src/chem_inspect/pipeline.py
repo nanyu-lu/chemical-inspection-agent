@@ -35,6 +35,7 @@ from .contracts import (
 from .llm.base import LLMClient
 from .llm.maas import MaasError
 from .prompt import PROMPT_VERSION, build_judge_prompt, vl_categories
+from .roi import RoiConfig, crop_roi, map_norm_bbox
 from .rules import RuleSet, decide, decide_sub_item, sop_ref_map
 from .storage import LocalBlobStore
 
@@ -309,6 +310,7 @@ def judge_frame_multi(
     network_mode: NetworkMode = NetworkMode.ONLINE,
     long_side: int = imaging.DEFAULT_LONG_SIDE,
     quality_gate: bool = False,
+    roi: RoiConfig | None = None,
 ) -> list[JudgeOutcome]:
     """一帧多事件判定。
 
@@ -317,6 +319,7 @@ def judge_frame_multi(
       失败/不可判定也保留事件并强制人工复核，不静默丢失。
     - ``quality_gate=True`` 时先过质量门禁：不合格直接「需重拍」，一次模型都不调。
     - 分辨率按子项观察条件分档：任一子项要求近景细节（丝扣/铭牌/表盘）→ 1600。
+    - ``roi`` 命中时：从**原图**裁出该区域放大后再判，bbox 映射回整图坐标。
     """
     if check_items is None or not check_items.specs:
         return [
@@ -337,7 +340,9 @@ def judge_frame_multi(
 
     observation = " ".join(spec.observation for spec in check_items.specs)
     prepared = imaging.preprocess(
-        image_bytes, long_side=long_side, observation=observation
+        image_bytes,
+        long_side=imaging.choose_long_side(observation, configured=long_side),
+        observation=observation,
     )
     work = prepared.work
     work_bytes = prepared.work_bytes
@@ -357,17 +362,45 @@ def judge_frame_multi(
             )
         ]
 
+    original = prepared.original
+    roi_cache: dict[tuple[float, float, float, float, int], tuple[bytes, tuple[int, int, int, int]]] = {}
+
+    def spec_payload(
+        spec: SubItemSpec,
+    ) -> tuple[bytes, tuple[int, int, int, int] | None]:
+        """返回 (送模型的字节, ROI 在原图中的矩形)。未命中 ROI 时用整帧工作图。"""
+        box = (
+            roi.lookup(frame_ref.point_id, spec.item_code, spec.sub_code)
+            if roi is not None
+            else None
+        )
+        if box is None:
+            return work_bytes, None
+        target = imaging.choose_long_side(spec.observation, configured=long_side)
+        key = (box.x1, box.y1, box.x2, box.y2, target)
+        cached = roi_cache.get(key)
+        if cached is not None:
+            return cached
+        crop, rect = crop_roi(
+            original, box, min_side=roi.min_side, max_scale=roi.max_scale
+        )
+        payload = imaging.to_jpeg(imaging.resize_long_side(crop, target))
+        roi_cache[key] = (payload, rect)
+        return payload, rect
+
     def run_one(spec: SubItemSpec) -> JudgeOutcome:
         event_id = new_event_id()
         prompt = build_sub_item_prompt(
             spec, point, version=check_items.prompt_version
         )
+        spec_bytes, roi_rect = spec_payload(spec)
+        evidence_img = original if roi_rect is not None else work
         res = None
         parsed: SubItemVerdict | None = None
         failure: str | None = None
 
         try:
-            res = client.chat_vision(work_bytes, prompt, model=model, json_mode=True)
+            res = client.chat_vision(spec_bytes, prompt, model=model, json_mode=True)
         except Exception as exc:  # noqa: BLE001 - 单子项失败降级，不拖垮整帧
             failure = f"模型调用失败：{exc}"
 
@@ -378,7 +411,7 @@ def judge_frame_multi(
                 failure = f"输出解析失败：{exc}"
                 try:
                     retry = client.chat_vision(
-                        work_bytes, prompt + RETRY_HINT, model=model, json_mode=True
+                        spec_bytes, prompt + RETRY_HINT, model=model, json_mode=True
                     )
                 except Exception as exc2:  # noqa: BLE001
                     failure = f"重试仍失败：{exc2}"
@@ -391,7 +424,9 @@ def judge_frame_multi(
                         failure = f"重试后仍无法解析：{exc3}"
 
         if res is None or parsed is None:
-            evidence = _save_evidence(store, frame_ref, event_id, work, work_bytes, None, 0)
+            evidence = _save_evidence(
+                store, frame_ref, event_id, evidence_img, spec_bytes, None, 0
+            )
             verdict = Verdict(
                 is_hazard=False,
                 confidence=0.0,
@@ -433,17 +468,27 @@ def judge_frame_multi(
             detection_mode=spec.detection_mode,
         )
 
+        bbox_norm: list[float] | None = parsed.bbox
+        if roi_rect is not None and parsed.bbox:
+            bbox_norm = map_norm_bbox(parsed.bbox, roi_rect, original.size)
+
         bbox_px: list[float] | None = None
-        if parsed.present and parsed.bbox:
+        if parsed.present and bbox_norm:
             bbox_px = Detection(
                 hazard_type=f"{spec.item_code}/{spec.sub_code}",
                 score=parsed.confidence,
-                bbox=parsed.bbox,
+                bbox=bbox_norm,
                 bbox_space="norm1000",
-            ).to_pixel_bbox(*work.size)
+            ).to_pixel_bbox(*evidence_img.size)
 
         evidence_uri = _save_evidence(
-            store, frame_ref, event_id, work, work_bytes, bbox_px, rules.crop_min_side_px
+            store,
+            frame_ref,
+            event_id,
+            evidence_img,
+            spec_bytes,
+            bbox_px,
+            rules.crop_min_side_px,
         )
 
         detections = []
@@ -452,7 +497,7 @@ def judge_frame_multi(
                 Detection(
                     hazard_type=f"{spec.item_code}/{spec.sub_code}",
                     score=parsed.confidence,
-                    bbox=parsed.bbox,
+                    bbox=bbox_norm,
                     source="vl",
                     bbox_space="norm1000",
                 )
