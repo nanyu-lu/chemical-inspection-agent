@@ -109,6 +109,8 @@ class FrameWorker:
                     model=self.ctx.model,
                     check_items=self.ctx.check_items,
                     network_mode=self.ctx.settings.network_mode,
+                    long_side=self.ctx.settings.max_long_side,
+                    quality_gate=self.ctx.settings.quality_gate_enabled,
                 )
                 for outcome in outcomes:
                     persist_event(s, outcome.event, frame=frame, rules=self.ctx.rules)

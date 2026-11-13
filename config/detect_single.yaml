@@ -1,0 +1,60 @@
+# 玄创机器人平台 · 第三方视觉算法对接配置
+#
+# 平台调用 POST /detect_single，用 ``type``（平台里叫"算法类型值"）选择算法。
+# 我们一项检查 = 一个 type：平台一次只取一个识别值，不能把 6.11/6.13 混在一次调用里。
+#
+# value 约定（与平台"结果类型=枚举"配合）：
+#   "0" = 未发现缺陷（正常）
+#   "1" = 发现缺陷
+#   无法判定/失败 → HTTP 200 + code=500 + data=[]（不要伪造 "0"，见协议第 5 节）
+#
+# 字段来源：第三方视觉算法接入协议 §3.2（url/type/timeout/id）、§4.2（枚举）
+version: '2026-11-13.1'
+updated_at: '2026-11-13'
+note: >-
+  type 编码目前是本项目自定义的占位值（chem_<item>_<sub>），
+  需与甲方在平台"算法类型值"里配置成完全一致；改名只改这里，不改代码。
+
+defaults:
+  value_normal: '0'
+  value_defect: '1'
+  unit: ''
+  result_type: enum        # 平台侧应选"枚举"
+
+types:
+  chem_6_11:
+    name: 法兰螺栓或螺母松动、缺失或腐蚀
+    item_code: CI-06
+    sub_code: '6.11'
+  chem_6_13:
+    name: 法兰丝扣外露不足 2-3 扣
+    item_code: CI-06
+    sub_code: '6.13'
+  chem_6_9:
+    name: 法兰密封面介质痕迹
+    item_code: CI-06
+    sub_code: '6.9'
+  chem_11_1:
+    name: 防爆设备无 EX 标识
+    item_code: CI-11
+    sub_code: '11.1'
+  chem_11_3:
+    name: 防爆外壳开裂/螺栓缺失或松动
+    item_code: CI-11
+    sub_code: '11.3'
+  chem_11_4:
+    name: 空闲电缆进线口未封堵
+    item_code: CI-11
+    sub_code: '11.4'
+  chem_11_6:
+    name: 电缆进出口未用格兰头/胶泥封堵
+    item_code: CI-11
+    sub_code: '11.6'
+  chem_11_7:
+    name: 防爆格兰头脱落或未拧紧
+    item_code: CI-11
+    sub_code: '11.7'
+  chem_11_8:
+    name: 防爆照明灯结构缝隙
+    item_code: CI-11
+    sub_code: '11.8'

@@ -38,6 +38,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from chem_inspect import imaging
+from chem_inspect.check_items import PROMPT_V1, PROMPT_V2, SubItemSpec, build_sub_item_prompt
 from chem_inspect.llm.maas import MaasClient, MaasError
 from chem_inspect.settings import Settings
 
@@ -56,11 +57,34 @@ MAX_CALLS = 100
 CI11_SUBS = ["11.1", "11.3", "11.4", "11.6", "11.7", "11.8"]
 
 GROUPS: dict[str, dict[str, Any]] = {
-    "6.11": {"item_code": "CI-06", "sub_codes": ["6.11"], "modes": ["per_sub"]},
-    "6.13": {"item_code": "CI-06", "sub_codes": ["6.13"], "modes": ["per_sub"]},
-    "6.9": {"item_code": "CI-06", "sub_codes": ["6.9"], "modes": ["per_sub"]},
-    "CI-11": {"item_code": "CI-11", "sub_codes": CI11_SUBS, "modes": ["per_sub", "merged"]},
+    "6.11": {
+        "item_code": "CI-06",
+        "item_name": "法兰",
+        "sub_codes": ["6.11"],
+        "modes": ["per_sub"],
+    },
+    "6.13": {
+        "item_code": "CI-06",
+        "item_name": "法兰",
+        "sub_codes": ["6.13"],
+        "modes": ["per_sub"],
+    },
+    "6.9": {
+        "item_code": "CI-06",
+        "item_name": "法兰",
+        "sub_codes": ["6.9"],
+        "modes": ["per_sub"],
+    },
+    "CI-11": {
+        "item_code": "CI-11",
+        "item_name": "防爆电气设备",
+        "sub_codes": CI11_SUBS,
+        "modes": ["per_sub", "merged"],
+    },
 }
+
+# per_sub 用生产同款 prompt builder：v1 / v2 通过 --prompt-version 切换
+PROMPT_VERSION = PROMPT_V1
 
 PROMPT_TMPL = """你是化工设备巡检视觉判定器。只判断一个检查项。
 
@@ -146,6 +170,37 @@ def build_prompt(entry: dict[str, str]) -> str:
     )
 
 
+def _norm(value: Any) -> str:
+    return " ".join(str(value or "").split())
+
+
+def build_per_sub_prompt(
+    group_spec: dict[str, Any],
+    sub_code: str,
+    entry: dict[str, Any],
+    subs: dict[str, Any],
+) -> str:
+    """用生产同款 builder 生成 per_sub 提示词，保证评测与线上一致。"""
+    siblings = tuple(
+        f"{code} {_norm(subs[code].get('name'))}"
+        for code in group_spec["sub_codes"]
+        if code != sub_code and code in subs
+    )
+    spec = SubItemSpec(
+        item_code=str(group_spec["item_code"]),
+        item_name=str(group_spec.get("item_name", group_spec["item_code"])),
+        group="",
+        sub_code=sub_code,
+        sub_name=_norm(entry.get("name")),
+        criteria=_norm(entry.get("criteria")),
+        boundary=_norm(entry.get("boundary")),
+        observation=_norm(entry.get("observation")),
+        detection_mode="vl_closeup",
+        siblings=siblings,
+    )
+    return build_sub_item_prompt(spec, version=PROMPT_VERSION)
+
+
 def build_tasks(rows: list[dict[str, str]], crit: dict[str, Any], groups: list[str]) -> list[Task]:
     subs = crit["sub_items"]
     merged = crit["merged"]
@@ -170,7 +225,7 @@ def build_tasks(rows: list[dict[str, str]], crit: dict[str, Any], groups: list[s
                         rel_path=r["rel_path"],
                         native_w=int(r.get("width") or 0),
                         native_h=int(r.get("height") or 0),
-                        prompt=build_prompt({"code": sub, **entry}),
+                        prompt=build_per_sub_prompt(spec, sub, entry, subs),
                     )
                 )
         if "merged" in spec["modes"]:
@@ -439,9 +494,16 @@ def main() -> int:
     ap.add_argument("--criteria", default="", help="替换判据文件（判据 A/B 用）")
     ap.add_argument("--tag", default="", help="产物文件名后缀，避免覆盖基线")
     ap.add_argument("--modes", default="", help="只跑指定问法，逗号分隔：per_sub,merged")
+    ap.add_argument(
+        "--prompt-version",
+        default="v1",
+        choices=["v1", "v2"],
+        help="per_sub 提示词版本：v1（现状）/ v2（否定清单+互斥+标注警告+证据三段式）",
+    )
     args = ap.parse_args()
 
-    global IMG_ROOT
+    global IMG_ROOT, PROMPT_VERSION
+    PROMPT_VERSION = PROMPT_V2 if args.prompt_version == "v2" else PROMPT_V1
     img_root = Path(args.img_base).expanduser().resolve() if args.img_base else IMG_BASE
     if not img_root.is_dir():
         raise SystemExit(f"图片目录不存在: {img_root}")
@@ -495,7 +557,7 @@ def main() -> int:
     summary["criteria"] = (
         str(criteria_path.relative_to(ROOT)) if criteria_path.is_relative_to(ROOT) else str(criteria_path)
     )
-    tag = args.tag
+    tag = args.tag or f"pv-{args.prompt_version}"
     summary_path = OUT_DIR / (f"baseline_{tag}_summary.json" if tag else "baseline_summary.json")
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     written = write_csvs(tasks, tag)

@@ -27,6 +27,7 @@ from ..service import AppContext, build_context, export_rows, refresh_task, stat
 from ..settings import Settings, get_settings
 from ..storage import sha256_bytes
 from ..worker import FrameWorker
+from .detect import register_detect_routes
 
 log = logging.getLogger("chem_inspect.api")
 
@@ -157,6 +158,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def ctx_of(request: Request) -> AppContext:
         return request.app.state.ctx
 
+    # 玄创平台第三方算法协议（POST /detect_single），与内部 45 项接口并存
+    register_detect_routes(app)
+
     # ---------------------------------------------------------------- 基础
 
     @app.get("/api/v1/health")
@@ -172,6 +176,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "points": list(ctx.points),
             "check_items_pilot": bool(ctx.check_items and ctx.check_items.enabled),
             "check_items_count": len(ctx.check_items.specs) if ctx.check_items else 0,
+            "quality_gate": ctx.settings.quality_gate_enabled,
+            "max_long_side": ctx.settings.max_long_side,
         }
 
     @app.get("/api/v1/config")

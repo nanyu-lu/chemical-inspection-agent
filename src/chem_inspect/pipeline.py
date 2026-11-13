@@ -97,6 +97,53 @@ def _save_evidence(
     )
 
 
+def _quality_outcome(
+    *,
+    frame_ref: FrameRef,
+    store: LocalBlobStore,
+    rules: RuleSet,
+    model: str,
+    network_mode: NetworkMode,
+    prompt_version: str,
+    quality: imaging.QualityReport,
+    work: Any,
+    work_bytes: bytes,
+) -> JudgeOutcome:
+    """质量门禁不通过：直接「需重拍」，不调用模型。
+
+    这样做的理由（实测）：模糊/过暗的图会让模型给出高置信度结论，
+    属于最危险的一类误报；宁可让现场重拍，也不要让它进隐患表。
+    """
+    event_id = new_event_id()
+    evidence = store.save_bytes(
+        frame_ref.task_id, f"{event_id}_full.jpg", work_bytes, sub="crops"
+    )
+    reason = "图像质量不合格：" + "；".join(quality.reasons) + "。请重拍后重新上传"
+    verdict = Verdict(
+        is_hazard=False,
+        confidence=0.0,
+        reason=reason,
+        evidence_crop_uri=evidence,
+        need_manual_review=True,
+        check_item_name="图像质量门禁",
+        detection_mode="quality_gate",
+    )
+    event = HazardEvent(
+        event_id=event_id,
+        frame_ref=frame_ref,
+        verdict=verdict,
+        engine=EngineInfo(
+            model_id=model,
+            prompt_version=prompt_version,
+            rule_version=rules.version,
+            degraded=True,
+            network_mode=network_mode,
+        ),
+        usage=UsageInfo(latency_ms=0),
+    )
+    return JudgeOutcome(event=event, raw_text="", ok=False, error=reason)
+
+
 def judge_frame(
     image_bytes: bytes,
     *,
@@ -109,10 +156,24 @@ def judge_frame(
     model: str,
     network_mode: NetworkMode = NetworkMode.ONLINE,
     long_side: int = imaging.DEFAULT_LONG_SIDE,
+    quality_gate: bool = False,
 ) -> JudgeOutcome:
-    img = imaging.load_image(image_bytes)
-    work = imaging.resize_long_side(img, long_side)
-    work_bytes = imaging.to_jpeg(work)
+    prepared = imaging.preprocess(image_bytes, long_side=long_side)
+    work = prepared.work
+    work_bytes = prepared.work_bytes
+
+    if quality_gate and not prepared.quality.ok:
+        return _quality_outcome(
+            frame_ref=frame_ref,
+            store=store,
+            rules=rules,
+            model=model,
+            network_mode=network_mode,
+            prompt_version=PROMPT_VERSION,
+            quality=prepared.quality,
+            work=work,
+            work_bytes=work_bytes,
+        )
 
     prompt = build_judge_prompt(vl_categories(taxonomy), point=point)
     refs, names = sop_ref_map(taxonomy)
@@ -247,12 +308,15 @@ def judge_frame_multi(
     check_items: PilotCheckItems | None = None,
     network_mode: NetworkMode = NetworkMode.ONLINE,
     long_side: int = imaging.DEFAULT_LONG_SIDE,
+    quality_gate: bool = False,
 ) -> list[JudgeOutcome]:
     """一帧多事件判定。
 
     - 没有启用 45 项试点时，原样走旧 ``judge_frame``（向后兼容）。
     - 启用时，每个试点子项独立调用一次模型，独立产出一条事件；
       失败/不可判定也保留事件并强制人工复核，不静默丢失。
+    - ``quality_gate=True`` 时先过质量门禁：不合格直接「需重拍」，一次模型都不调。
+    - 分辨率按子项观察条件分档：任一子项要求近景细节（丝扣/铭牌/表盘）→ 1600。
     """
     if check_items is None or not check_items.specs:
         return [
@@ -267,16 +331,37 @@ def judge_frame_multi(
                 model=model,
                 network_mode=network_mode,
                 long_side=long_side,
+                quality_gate=quality_gate,
             )
         ]
 
-    img = imaging.load_image(image_bytes)
-    work = imaging.resize_long_side(img, long_side)
-    work_bytes = imaging.to_jpeg(work)
+    observation = " ".join(spec.observation for spec in check_items.specs)
+    prepared = imaging.preprocess(
+        image_bytes, long_side=long_side, observation=observation
+    )
+    work = prepared.work
+    work_bytes = prepared.work_bytes
+
+    if quality_gate and not prepared.quality.ok:
+        return [
+            _quality_outcome(
+                frame_ref=frame_ref,
+                store=store,
+                rules=rules,
+                model=model,
+                network_mode=network_mode,
+                prompt_version=check_items.prompt_version,
+                quality=prepared.quality,
+                work=work,
+                work_bytes=work_bytes,
+            )
+        ]
 
     def run_one(spec: SubItemSpec) -> JudgeOutcome:
         event_id = new_event_id()
-        prompt = build_sub_item_prompt(spec, point)
+        prompt = build_sub_item_prompt(
+            spec, point, version=check_items.prompt_version
+        )
         res = None
         parsed: SubItemVerdict | None = None
         failure: str | None = None

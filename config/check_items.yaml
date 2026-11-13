@@ -1,10 +1,9 @@
 version: 0.2.0
-updated_at: '2026-11-08'
+updated_at: '2026-11-13'
 source: 巡检典型问题清单.xlsx（45 关键词 / 578 子问题）
 catalog_ref: config/sub_items_catalog.yaml
 catalog_sub_item_count: 578
-note: items 里的 sub_items 只列第一批有图的 24 个；578 条完整判据在 catalog_ref 指向的目录文件里（全部 enabled=false）。enabled
-  默认 false，需有样本+判据+评测才可打开。
+note: items 里的 sub_items 只列「有图」的子条目（enabled 默认 false）；578 条完整判据在 catalog_ref 指向的目录文件里。has_marker=含人工红圈/水印的图片数，quality_ok=通过质量门禁的图片数。
 items:
 - code: CI-01
   name: 安全阀
@@ -18,8 +17,12 @@ items:
   - code: '3.14'
     name: 安全阀有明显渗漏、锈蚀
     source_folder: 01_3.14_安全阀有明显渗漏、锈蚀
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
 - code: CI-02
   name: 爆破片
   group: 设备与管道
@@ -59,13 +62,21 @@ items:
   - code: '5.9'
     name: 呼吸阀渗漏出化学品
     source_folder: 02_5.9_呼吸阀渗漏出化学品品
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
   - code: '5.10'
     name: 呼吸阀的阀座法兰之间螺栓未上全
     source_folder: 03_5.10_呼吸阀的阀座法兰之间螺栓未上全
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
 - code: CI-06
   name: 法兰
   group: 设备与管道
@@ -78,44 +89,76 @@ items:
   - code: '6.5'
     name: 酸碱管道（紫色管道）法兰处未有效安装防喷溅防护套
     source_folder: 04_6.5_酸碱管道（紫色管道）法兰处未有效安装防喷溅防护套
-    images: 2
+    images: 4
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 2
+    quality_ok: 2
   - code: '6.7'
     name: 管道法兰螺栓未使用同一规格，或安装方向不一致
     source_folder: 05_6.7_管道法兰螺栓未使用同一规格，或安装方向不一致
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
   - code: '6.9'
     name: 法兰密封面有介质混痕迹（如结霜、结垢、腐蚀斑）
     source_folder: 06_6.9_法兰密封面有介质混痕迹（如结霜、结垢、腐蚀斑）
-    images: 8
+    images: 16
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 8
+    quality_ok: 8
   - code: '6.11'
     name: 法兰螺栓或螺母松动、缺失或腐蚀生锈
     source_folder: 07_6.11_法兰螺栓或螺母松动、缺失或腐蚀生锈
-    images: 25
+    images: 50
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 25
+    quality_ok: 25
   - code: '6.13'
     name: 长度过短导致丝扣外露不足2-3扣
     source_folder: 08_6.13_长度过短导致丝扣外露不足2-3扣
-    images: 9
+    images: 18
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 9
+    quality_ok: 9
   - code: '6.14'
     name: 法兰存在偏口，两法兰面不平行，不完全对称，或有明显夹角翘曲变形
     source_folder: 09_6.14_法兰存在偏口，两法兰面不平行，不完全对称，或有明显夹角翘曲变形
-    images: 4
+    images: 8
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 4
+    quality_ok: 4
   - code: '6.16'
     name: 两片法兰尺寸不匹配，螺栓孔无法对齐
     source_folder: 10_6.16_两片法兰尺寸不匹配，螺栓孔无法对齐
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
   - code: '6.18'
     name: 法兰跨接线脱落
     source_folder: 11_6.18_法兰跨接线脱落
-    images: 2
+    images: 4
     secondary_codes:
     - CI-10
+    batches:
+    - 第一批
+    has_marker: 2
+    quality_ok: 2
 - code: CI-07
   name: 工业管道（压力管道）
   group: 设备与管道
@@ -128,8 +171,12 @@ items:
   - code: '7.6'
     name: 管道保温或保冷破损、脱落、潮湿发霉
     source_folder: 12_7.6_管道保温或保冷破损、脱落、潮湿发霉
-    images: 3
+    images: 6
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 3
+    quality_ok: 3
 - code: CI-08
   name: 管道支承件
   group: 设备与管道
@@ -142,13 +189,21 @@ items:
   - code: '8.1'
     name: 支吊架锈蚀、断裂、变形
     source_folder: 13_8.1_支吊架锈蚀、断裂、变形
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
   - code: '8.3'
     name: 管道与支吊架接触处磨损、脱漆
     source_folder: 14_8.3_管道与支吊架接触处磨损、脱漆
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
 - code: CI-09
   name: 阻火器
   group: 设备与管道
@@ -170,13 +225,21 @@ items:
   - code: '10.2'
     name: 跨接线断裂、缺失或未连接
     source_folder: 15_10.2_跨接线断裂、缺失或未连接
-    images: 4
+    images: 8
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 4
+    quality_ok: 4
   - code: '10.6'
     name: 涉及易燃易爆化学品的油罐车/桶装容器/移动容器未接地或跨接
     source_folder: 16_10.6_涉及易燃易爆化学品的油罐车-桶装容器-移动容器未接地或跨接
-    images: 1
+    images: 2
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
 - code: CI-11
   name: 防爆电气设备
   group: 电气与仪表
@@ -189,35 +252,59 @@ items:
   - code: '11.1'
     name: 防爆分区内使用电气设备设施铭牌上无防爆EX标识，非防爆
     source_folder: 17_11.1_防爆分区内使用电气设备设施铭牌上无防爆EX标识，非防爆
-    images: 2
+    images: 4
     secondary_codes: []
-  - code: '11.4'
-    name: 空闲的电缆进线口没有使用防爆格兰头且无封堵
-    source_folder: 18_11.4_空闲的电缆进线口没有使用防爆格兰头且无封堵
-    images: 5
-    secondary_codes:
-    - CI-26
+    batches:
+    - 第一批
+    has_marker: 2
+    quality_ok: 2
   - code: '11.3'
     name: 防爆电气设备设施或带EX标识的防爆接线盒外壳开裂、螺栓缺失、螺栓松动
     source_folder: 20_11.3_防爆电气设备设施或带EX标识的防爆接线盒外壳开裂、螺栓（或垫圈或弹簧垫等）缺失、螺栓松动
-    images: 6
+    images: 12
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 6
+    quality_ok: 6
+  - code: '11.4'
+    name: 空闲的电缆进线口没有使用防爆格兰头且无封堵
+    source_folder: 18_11.4_空闲的电缆进线口没有使用防爆格兰头且无封堵
+    images: 10
+    secondary_codes:
+    - CI-26
+    batches:
+    - 第一批
+    has_marker: 5
+    quality_ok: 5
   - code: '11.6'
     name: 电缆进出口未使用防爆格兰头且未使用防爆胶泥封堵
     source_folder: 21_11.6_电缆进出口未使用防爆格兰头且未使用防爆胶泥封堵
-    images: 4
+    images: 8
     secondary_codes:
     - CI-26
+    batches:
+    - 第一批
+    has_marker: 4
+    quality_ok: 4
   - code: '11.7'
     name: 防爆格兰头脱落或未拧紧
     source_folder: 22_11.7_防爆格兰头脱落或未拧紧
-    images: 6
+    images: 12
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 6
+    quality_ok: 6
   - code: '11.8'
     name: 防爆照明灯防爆结构及保护罩有缝隙
     source_folder: 23_11.8_防爆照明灯防爆结构及保护氧有缝隙
-    images: 2
+    images: 4
     secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 2
+    quality_ok: 2
 - code: CI-12
   name: UPS和蓄电池
   group: 电气与仪表
@@ -275,7 +362,38 @@ items:
   - code: '17.5'
     name: 压力表指针不在满量程1/3~2/3之间，量程选择不当
     source_folder: 24_17.5_压力表指针不在满量程1／3~2／3之间_量程选择不当
+    images: 2
+    secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 1
+    quality_ok: 1
+  - code: '17.13'
+    name: 压力表与压力容器之间没有装设三通旋塞阀或针形阀
+    source_folder: 01_17.13_压力表与压力容器之间没有装设三通旋塞阀或针形阀
     images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '17.14'
+    name: 压力表表盘上没有标注红线
+    source_folder: 02_17.14_压力表表盘上没有标注红线
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 0
+    quality_ok: 1
+    secondary_codes: []
+  - code: '17.16'
+    name: 压力表表破损、污染、进入水汽等导致查看不便
+    source_folder: 03_17.16_压力表表破损、污染、进入水汽等导致查看不便
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 2
+    quality_ok: 2
     secondary_codes: []
 - code: CI-18
   name: 热电偶
@@ -294,7 +412,25 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 9
-  sub_items: []
+  sub_items:
+  - code: '19.1'
+    name: 危化品槽车未使用防滑轮挡或防滑枕木
+    source_folder: 04_19.1_危化品槽车未使用防滑轮挡或防滑枕木
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '19.2'
+    name: 液化烃、液氨、液氧等易燃易爆、有毒有害液化气体的充装未使用万向节管道充装系统
+    source_folder: 05_19.2_液化烃、液氨、液氧等易燃易爆、有毒有害液化气体的充装未使用万向节管道充装系统
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
 - code: CI-20
   name: 化学品存储
   group: 储运与消防
@@ -312,7 +448,16 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 4
-  sub_items: []
+  sub_items:
+  - code: '21.2'
+    name: 视镜镜面被污染，看不清
+    source_folder: 06_21.2_视镜镜面被污染，看不清
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
 - code: CI-22
   name: 高压水清洗
   group: 作业安全
@@ -339,7 +484,52 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 43
-  sub_items: []
+  sub_items:
+  - code: '24.10'
+    name: 爆炸、火灾危险环境中电缆穿进配电箱、接线盒的进线口未完全密封严实
+    source_folder: 07_24.10_爆炸、火灾危险环境中电缆穿进配电箱、接线盒的进线口未完全密封严实
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '24.18'
+    name: 配电箱或配电柜安装在水管正下方或水管接头下方
+    source_folder: 08_24.18_配电箱或配电柜安装在水管正下方或水管接头下方
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '24.20'
+    name: 急停按钮标识不醒目或急停按钮上没有设置保护罩
+    source_folder: 09_24.20_急停按钮标识不醒目或急停按钮上没有设置保护罩
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '24.26'
+    name: 配电箱内接线凌乱不规范，存在交叉缠绕等氢空，容易引发短路、接触不良
+    source_folder: 10_24.26_配电箱内接线凌乱不规范，存在交叉缠绕等情况，容易引发短路、接触不良
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '24.38'
+    name: 配电箱内有杂物，灰尘较多
+    source_folder: 11_24.38_配电箱内有杂物，灰尘较多
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
 - code: CI-25
   name: 配电室
   group: 电气与仪表
@@ -361,7 +551,47 @@ items:
   - code: '11.5'
     name: 电缆绝缘皮破损
     source_folder: 19_11.5_电缆绝缘皮破损
-    images: 3
+    images: 6
+    secondary_codes: []
+    batches:
+    - 第一批
+    has_marker: 3
+    quality_ok: 3
+  - code: '26.2'
+    name: 塑料护套线在室内垂直敷设时距离地面高度1.8米以下部分没有采取保护措施或保护措施失效，无法防止机械损伤
+    source_folder: 12_26.2_塑料护套线在室内垂直敷设时距离地面高度1.8米以下部分没有采取保护措施或保护措施失效，无法防止机械损伤
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '26.8'
+    name: 电缆杂乱缠绕
+    source_folder: 13_26.8_电缆杂乱缠绕
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 2
+    secondary_codes: []
+  - code: '26.10'
+    name: 电气设备多余的电缆引入口未进行相关防爆型式的堵塞原件封堵
+    source_folder: 14_26.10_电气设备多余的电缆引入口未进行相关防爆型式的堵塞原件封堵
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 2
+    quality_ok: 2
+    secondary_codes: []
+  - code: '26.11'
+    name: 电气设备不使用的线孔，未用相关防爆型式的堵塞原件封堵
+    source_folder: 15_26.11_电气设备不使用的线孔，未用相关防爆型式的堵塞原件封堵
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 2
+    quality_ok: 2
     secondary_codes: []
 - code: CI-27
   name: 电动工具/移动电器设备
@@ -389,7 +619,16 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 10
-  sub_items: []
+  sub_items:
+  - code: '29.3'
+    name: 机械设备转动部位缺失可靠隔离防护装置（防护罩、防护网或防护栏杆）
+    source_folder: 16_29.3_机械设备转动部位缺失可靠隔离防护装置（防护罩、防护网或防护栏杆）
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
 - code: CI-30
   name: 化学品存放
   group: 储运与消防
@@ -425,7 +664,61 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 18
-  sub_items: []
+  sub_items:
+  - code: '33.1'
+    name: 超过2米高处作业人员未佩戴并系挂五点式安全带
+    source_folder: 17_33.1_超过2米高处作业人员未佩戴并系挂五点式安全带
+    images: 8
+    batches:
+    - 第二批
+    has_marker: 5
+    quality_ok: 7
+    secondary_codes: []
+  - code: '33.5'
+    name: 高处作业平台的脚手板直接搭放在平台上，没有使用铁丝等牢固的固定措施
+    source_folder: 18_33.5_高处作业平台的脚手板直接搭放在平台上，没有使用铁丝等牢固的固定措施
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 0
+    quality_ok: 2
+    secondary_codes: []
+  - code: '33.6'
+    name: 简易搭设的作业平台留有很多大的间隙
+    source_folder: 19_33.6_简易搭设的作业平台留有很多大的间隙
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 0
+    quality_ok: 1
+    secondary_codes: []
+  - code: '33.7'
+    name: 高处作业使用未固定的木跳板作为临时平台有很高的坠落风险
+    source_folder: 20_33.7_高处作业使用未固定的木跳板作为临时平台有很高的坠落风险
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '33.10'
+    name: 高处作业平台上护栏无踢脚板，工具可能掉落
+    source_folder: 21_33.10_高处作业平台上护栏无踢脚板，工具可能掉落
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 2
+    secondary_codes: []
+  - code: '33.17'
+    name: 高处作业人员不走楼梯、斜步道、正式梯子、满铺的作业平台等安全位置，而是沿钢管、工艺管道等禁止人员通行位置行走
+    source_folder: 22_33.17_高处作业人员不走楼梯、斜步道、正式梯子、满铺的作业平台等安全位置，而是沿钢管、工艺管道等禁止人员通行位置行走
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 2
+    secondary_codes: []
 - code: CI-34
   name: 吊装作业
   group: 作业安全
@@ -470,7 +763,43 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 53
-  sub_items: []
+  sub_items:
+  - code: '38.1'
+    name: 气瓶无防倾倒措施，直立放置在地面
+    source_folder: 23_38.1_气瓶无防倾倒措施，直立放置在地面
+    images: 3
+    batches:
+    - 第二批
+    has_marker: 3
+    quality_ok: 3
+    secondary_codes: []
+  - code: '38.20'
+    name: 气瓶瓶身腐蚀严重
+    source_folder: 24_38.20_气瓶瓶身腐蚀严重
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '38.37'
+    name: 气瓶区空瓶和满瓶混放，未设置空瓶区和满瓶区并设置明显标识
+    source_folder: 25_38.37_气瓶区空瓶和满瓶混放，未设置空瓶区和满瓶区并设置明显标识
+    images: 2
+    batches:
+    - 第二批
+    has_marker: 2
+    quality_ok: 2
+    secondary_codes: []
+  - code: '38.50'
+    name: 通过起重吊运方式时，没有使用专用气瓶吊笼或夹具
+    source_folder: 26_38.50_通过起重吊运方式时，没有使用专用气瓶吊笼或夹具
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 0
+    quality_ok: 1
+    secondary_codes: []
 - code: CI-39
   name: 施工电梯
   group: 作业安全
@@ -515,7 +844,16 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 5
-  sub_items: []
+  sub_items:
+  - code: '43.1'
+    name: 消火栓被货物杜塞遮挡，取用不便
+    source_folder: 27_43.1_消火栓被货物杜塞遮挡，取用不便
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
 - code: CI-44
   name: 叉车
   group: 作业安全
@@ -524,7 +862,25 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 9
-  sub_items: []
+  sub_items:
+  - code: '44.2'
+    name: 插齿载人行驶或载人举升
+    source_folder: 28_44.2_插齿载人行驶或载人举升
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
+  - code: '44.3'
+    name: 人员站在叉齿上扶货物
+    source_folder: 29_44.3_人员站在叉齿上扶货物
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []
 - code: CI-45
   name: 堆垛
   group: 储运与消防
@@ -533,4 +889,13 @@ items:
   criteria_confirmed: false
   sop_ref: null
   catalog_sub_item_count: 8
-  sub_items: []
+  sub_items:
+  - code: '45.1'
+    name: 托盘堆放高度超2m
+    source_folder: 30_45.1_托盘堆放高度超2m
+    images: 1
+    batches:
+    - 第二批
+    has_marker: 1
+    quality_ok: 1
+    secondary_codes: []

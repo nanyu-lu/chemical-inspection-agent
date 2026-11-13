@@ -30,6 +30,9 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         worker_concurrency=1,
         worker_poll_interval=0.05,
         check_items_pilot=False,
+        # 测试图是 240x180 的纯色图，按设计会被质量门禁拦下；
+        # 门禁本身在 tests/test_imaging_quality.py 里单独覆盖。
+        quality_gate_enabled=False,
     )
     with TestClient(create_app(settings)) as c:
         yield c
