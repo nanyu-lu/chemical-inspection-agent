@@ -306,6 +306,40 @@ def run_gui(port: int, log_path: Path, auto_open: bool = True) -> int:
     return 0
 
 
+def run_window(port: int, log_path: Path) -> int:
+    """原生窗口（WKWebView）：界面在应用内打开，不再跳浏览器。"""
+    try:
+        import webview
+    except Exception as exc:  # noqa: BLE001 - 没装/打包缺失时退回浏览器
+        log.warning("原生窗口不可用（%s），回退到浏览器", exc)
+        return run_gui(port, log_path, auto_open=True)
+
+    handle = ServerHandle(port)
+    handle.start()
+    if not handle.wait_ready():
+        print(f"[FAIL] 启动失败：{handle.error}")
+        print(tail_log(log_path))
+        return 1
+
+    url = f"http://127.0.0.1:{port}"
+    info = health(port) or {}
+    log.info("窗口已就绪：%s（mock=%s）", url, info.get("mock"))
+
+    webview.create_window(
+        APP_DISPLAY_NAME,
+        url,
+        width=1440,
+        height=940,
+        min_size=(1100, 700),
+        text_select=True,
+    )
+    try:
+        webview.start()
+    finally:
+        handle.stop()
+    return 0
+
+
 def run_headless(port: int, open_browser: bool = True) -> int:
     handle = ServerHandle(port)
     handle.start()
@@ -332,6 +366,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=f"{APP_DISPLAY_NAME} 启动器")
     parser.add_argument("--port", type=int, default=0, help="指定端口（默认自动挑 8000~8010）")
     parser.add_argument("--serve-only", action="store_true", help="不开窗口，仅启动服务")
+    parser.add_argument("--browser", action="store_true", help="用浏览器打开（调试用）")
     parser.add_argument("--no-browser", action="store_true", help="不自动打开浏览器")
     args = parser.parse_args()
 
@@ -351,7 +386,9 @@ def main() -> int:
 
     if args.serve_only:
         return run_headless(port, open_browser=not args.no_browser)
-    return run_gui(port, log_path, auto_open=not args.no_browser)
+    if args.browser:
+        return run_gui(port, log_path, auto_open=not args.no_browser)
+    return run_window(port, log_path)
 
 
 if __name__ == "__main__":

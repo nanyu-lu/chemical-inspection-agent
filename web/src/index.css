@@ -157,8 +157,46 @@ body {
   padding: 10px 16px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   background: #fff;
+}
+
+.composer-drop .ant-upload-drag {
+  border-radius: 8px;
+  background: #fafafa;
+  padding: 8px 12px;
+  min-height: 0;
+}
+
+.composer-drop .ant-upload-btn {
+  padding: 0 !important;
+}
+
+.composer-drop-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  text-align: left;
+}
+
+.composer-drop-text {
+  flex: 1;
+  font-size: 13px;
+  color: #595959;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.composer-actions .ant-typography {
+  flex: 1;
 }
 
 .verdict-card {

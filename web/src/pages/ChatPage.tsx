@@ -8,7 +8,6 @@ import {
   Drawer,
   Empty,
   Image,
-  Input,
   Select,
   Space,
   Spin,
@@ -321,36 +320,40 @@ export default function ChatPage() {
               setFiles((prev) => [...prev, file as File])
               return false
             }}
-            style={{ background: '#fafafa' }}
+            className="composer-drop"
           >
-            <p className="ant-upload-drag-icon" style={{ marginBottom: 4 }}>
-              <PictureOutlined style={{ fontSize: 26, color: '#1677ff' }} />
-            </p>
-            <p className="ant-upload-text" style={{ marginBottom: 2 }}>
-              拖拽巡检图片到这里，或点击选择
-            </p>
-            <p className="ant-upload-hint" style={{ marginBottom: 0 }}>
-              支持多张；每张会跑 9 个子项
-            </p>
+            <div className="composer-drop-inner">
+              <PictureOutlined style={{ fontSize: 18, color: '#1677ff' }} />
+              <span className="composer-drop-text">
+                {files.length
+                  ? `已选 ${files.length} 张：${files.map((f) => f.name).join('、')}`
+                  : '尚未选择图片 · 拖拽到这里或点击添加'}
+              </span>
+              {files.length > 0 && (
+                <Button
+                  size="small"
+                  type="link"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setFiles([])
+                  }}
+                >
+                  清空
+                </Button>
+              )}
+            </div>
           </Upload.Dragger>
 
-          <Space.Compact style={{ width: '100%', marginTop: 8 }}>
+          <div className="composer-actions">
             <Select
               value={pointId}
               onChange={setPointId}
-              style={{ width: 240 }}
+              style={{ width: 260 }}
               options={points.map((p) => ({ value: p.id, label: `${p.id} · ${p.name}` }))}
             />
-            <Input
-              readOnly
-              value={
-                files.length
-                  ? `已选 ${files.length} 张：${files.map((f) => f.name).join('、')}`
-                  : '尚未选择图片'
-              }
-              style={{ flex: 1 }}
-            />
-            {files.length > 0 && <Button onClick={() => setFiles([])}>清空</Button>}
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              每张约 9 次模型调用、8~15 秒；判隐患会再加一次换模型复核。
+            </Typography.Text>
             <Button
               type="primary"
               icon={<SendOutlined />}
@@ -360,11 +363,7 @@ export default function ChatPage() {
             >
               发送识别
             </Button>
-          </Space.Compact>
-
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            每张图约 9 次模型调用、8~15 秒；判为隐患会再追加一次换模型复核。
-          </Typography.Text>
+          </div>
         </div>
       </section>
 

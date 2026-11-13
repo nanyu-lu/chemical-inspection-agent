@@ -12,6 +12,8 @@
 import sys
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
 ROOT = Path(SPECPATH).resolve()                  # packaging/
 PROJECT = ROOT.parent                            # 项目根
 
@@ -36,6 +38,18 @@ hiddenimports = [
     "uvicorn.protocols.websockets.auto",
     "uvicorn.lifespan.on",
 ]
+
+# 原生窗口（pywebview → macOS WKWebView / Windows WebView2）
+hiddenimports += collect_submodules("webview")
+hiddenimports += [
+    "webview.platforms.cocoa",
+    "objc",
+    "Foundation",
+    "AppKit",
+    "WebKit",
+    "Quartz",
+]
+datas += collect_data_files("webview")
 
 a = Analysis(
     [str(PROJECT / "tools" / "launcher.py")],
