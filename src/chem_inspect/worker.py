@@ -113,6 +113,11 @@ class FrameWorker:
                     quality_gate=self.ctx.settings.quality_gate_enabled,
                     roi=self.ctx.roi,
                     meter=self.ctx.meter,
+                    verify_model=(
+                        self.ctx.settings.verify_model
+                        if self.ctx.settings.verify_enabled
+                        else None
+                    ),
                 )
                 for outcome in outcomes:
                     persist_event(s, outcome.event, frame=frame, rules=self.ctx.rules)

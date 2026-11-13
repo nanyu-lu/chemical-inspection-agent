@@ -24,6 +24,16 @@ DEFAULT_SUB_ITEM_JSON = json.dumps(
     ensure_ascii=False,
 )
 
+DEFAULT_VERIFY_JSON = json.dumps(
+    {
+        "confirmed": True,
+        "confidence": 0.9,
+        "reason": "mock: 裁剪块内确认存在该缺陷",
+    },
+    ensure_ascii=False,
+)
+
+
 DEFAULT_VISION_JSON = json.dumps(
     {
         "detections": [
@@ -56,12 +66,14 @@ class MockClient:
         vision_json: str = DEFAULT_VISION_JSON,
         *,
         sub_item_json: str = DEFAULT_SUB_ITEM_JSON,
+        verify_json: str = DEFAULT_VERIFY_JSON,
         fail_vision_times: int = 0,
         model: str = "mock-vl",
         latency_ms: int = 42,
     ) -> None:
         self._vision_json = vision_json
         self._sub_item_json = sub_item_json
+        self._verify_json = verify_json
         self._remaining_failures = fail_vision_times
         self._model = model
         self._latency = latency_ms
@@ -92,9 +104,13 @@ class MockClient:
             self._remaining_failures -= 1
             raise MaasError("mock: upstream timeout", status_code=504)
         text = (
-            self._sub_item_json
-            if "只判断一个检查项" in prompt
-            else self._vision_json
+            self._verify_json
+            if "这一小块里" in prompt
+            else (
+                self._sub_item_json
+                if "只判断一个检查项" in prompt
+                else self._vision_json
+            )
         )
         return LLMResult(
             text=text,
@@ -106,4 +122,9 @@ class MockClient:
         )
 
 
-__all__ = ["DEFAULT_SUB_ITEM_JSON", "DEFAULT_VISION_JSON", "MockClient"]
+__all__ = [
+    "DEFAULT_SUB_ITEM_JSON",
+    "DEFAULT_VERIFY_JSON",
+    "DEFAULT_VISION_JSON",
+    "MockClient",
+]

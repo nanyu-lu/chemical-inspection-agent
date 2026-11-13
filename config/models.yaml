@@ -23,6 +23,11 @@ roles:
     model: qwen-vl-ocr
     verified: true           # 探针：0.85 MPa 读取正确
     notes: 备选 qwen3.5-ocr / vanchin/deepseek-ocr
+  # 交叉验证：crop-and-verify 二次确认（只对已判隐患的项触发）
+  verify_judge:
+    model: qwen3.5-omni-plus
+    verified: false          # 待真机验证（换模型复核同一块裁剪图）
+    notes: 换模型做交叉验证，避免同模型自证；同族备选 qwen3.5-omni-flash / qwen3.8-omni-flash
   # 可选：判级说明润色、隐患标准问答（MVP 默认不用）
   text:
     model: qwen3.8-flash

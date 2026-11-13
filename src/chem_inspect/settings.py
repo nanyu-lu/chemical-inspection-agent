@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     # OCR 读表（HZ-03）：命中 config/meter_ranges.yaml 的点位才额外调一次 OCR
     meter_enabled: bool = True
 
+    # crop-and-verify：对已判隐患且有 bbox 的子项，换模型复核一次
+    verify_enabled: bool = True
+    verify_model: str = "qwen3.5-omni-plus"
+
     # 图像/视频
     max_long_side: int = 1280   # 小目标（安全帽）需要足够分辨率，别压太狠
     video_fps: float = 0.5      # 视频抽帧频率（帧/秒）

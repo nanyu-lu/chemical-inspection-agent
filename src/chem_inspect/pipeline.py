@@ -46,6 +46,7 @@ from .prompt import PROMPT_VERSION, build_judge_prompt, vl_categories
 from .roi import RoiConfig, crop_roi, map_norm_bbox
 from .rules import RuleSet, decide, decide_sub_item, sop_ref_map
 from .storage import LocalBlobStore
+from .verify import verify_bbox
 
 RETRY_HINT = "\n\n注意：只输出 JSON 本体，不要 markdown、不要任何解释。"
 
@@ -404,6 +405,7 @@ def judge_frame_multi(
     quality_gate: bool = False,
     roi: RoiConfig | None = None,
     meter: MeterConfig | None = None,
+    verify_model: str | None = None,
 ) -> list[JudgeOutcome]:
     """一帧多事件判定。
 
@@ -415,6 +417,8 @@ def judge_frame_multi(
     - ``roi`` 命中时：从**原图**裁出该区域放大后再判，bbox 映射回整图坐标。
     - ``meter`` 命中（该点位配了量程）时，额外跑一次 OCR 读数并追加事件，
       超限判定由量程表完成；没配量程则只给读数 + 人工。
+    - ``verify_model`` 非空时，对**已判隐患且有 bbox** 的子项做一次换模型复核：
+      不通过 → 降级为不判隐患 + 强制人工；不可用 → 保留原结论但标记人工。
     """
     if check_items is None or not check_items.specs:
         outcomes = [
@@ -612,16 +616,43 @@ def judge_frame_multi(
                 )
             )
 
+        verdict_is_hazard = decision.is_hazard
+        verdict_reason = decision.reason
+        verdict_conf = decision.confidence
+        verdict_review = decision.need_manual_review
+        verify_note = ""
+
+        if verify_model and decision.is_hazard and bbox_norm:
+            vr = verify_bbox(
+                image_bytes,
+                bbox_norm,
+                client=client,
+                model=verify_model,
+                name=spec.sub_name,
+                criteria=spec.criteria,
+                boundary=spec.boundary,
+            )
+            if not vr.available:
+                verdict_review = True
+                verify_note = f"；二次确认不可用（{vr.reason}），转人工"
+            elif not vr.confirmed:
+                verdict_is_hazard = False
+                verdict_conf = min(verdict_conf, vr.confidence)
+                verdict_review = True
+                verdict_reason = f"[二次确认未通过] {verdict_reason}；复核意见：{vr.reason}"
+            else:
+                verify_note = f"；二次确认通过（{vr.confidence:.2f}）"
+
         verdict = Verdict(
-            is_hazard=decision.is_hazard,
+            is_hazard=verdict_is_hazard,
             hazard_type=decision.hazard_type,
-            level=decision.level,
-            confidence=decision.confidence,
-            reason=decision.reason,
+            level=decision.level if verdict_is_hazard else None,
+            confidence=verdict_conf,
+            reason=f"{verdict_reason}{verify_note}",
             sop_ref=decision.sop_ref,
             action=decision.action,
             evidence_crop_uri=evidence_uri,
-            need_manual_review=decision.need_manual_review,
+            need_manual_review=verdict_review,
             check_item_code=decision.check_item_code,
             sub_item_code=decision.sub_item_code,
             check_item_name=decision.check_item_name,
