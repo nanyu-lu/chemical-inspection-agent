@@ -59,7 +59,7 @@ def test_parse_rejects_non_object() -> None:
 
 
 def test_evaluate_without_range_never_says_normal() -> None:
-    decision = evaluate(MeterReading(raw_text="1.8", value=1.8, unit="MPa"), None)
+    decision = evaluate(MeterReading(raw_text="1.8", value=1.8, unit="MPa", confidence=0.92), None)
     assert decision.is_hazard is False
     assert decision.unknown_range is True
     assert decision.need_review is True
@@ -68,7 +68,7 @@ def test_evaluate_without_range_never_says_normal() -> None:
 
 def test_evaluate_flags_out_of_range() -> None:
     rng = MeterRange(unit="MPa", normal_min=0.3, normal_max=1.2)
-    decision = evaluate(MeterReading(raw_text="1.8", value=1.8, unit="MPa"), rng)
+    decision = evaluate(MeterReading(raw_text="1.8", value=1.8, unit="MPa", confidence=0.92), rng)
     assert decision.is_hazard is True
     assert decision.out_of_range is True
     assert "高于上限" in decision.reason
@@ -76,7 +76,7 @@ def test_evaluate_flags_out_of_range() -> None:
 
 def test_evaluate_inside_range_is_normal() -> None:
     rng = MeterRange(unit="MPa", normal_min=0.3, normal_max=1.2)
-    decision = evaluate(MeterReading(raw_text="0.8", value=0.8, unit="MPa"), rng)
+    decision = evaluate(MeterReading(raw_text="0.8", value=0.8, unit="MPa", confidence=0.92), rng)
     assert decision.is_hazard is False
     assert decision.need_review is False
 
@@ -86,6 +86,16 @@ def test_evaluate_unreadable_value_needs_human() -> None:
     assert decision.is_hazard is False
     assert decision.need_review is True
     assert "未能读出" in decision.reason
+
+
+def test_low_confidence_reading_needs_human() -> None:
+    """读得出数字但把握不足 → 不能判正常，转人工核对。"""
+    rng = MeterRange(unit="MPa", normal_min=0.3, normal_max=1.2)
+    reading = MeterReading(raw_text="0.8", value=0.8, unit="MPa", confidence=0.3)
+    decision = evaluate(reading, rng)
+    assert decision.is_hazard is False
+    assert decision.need_review is True
+    assert "把握不足" in decision.reason
 
 
 def test_config_lookup_and_disable() -> None:

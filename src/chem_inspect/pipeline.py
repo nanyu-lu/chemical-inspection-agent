@@ -195,7 +195,7 @@ def _meter_outcome(
             unknown_range=True,
         )
     else:
-        decision = evaluate(reading, rng)
+        decision = evaluate(reading, rng, min_confidence=meter.min_confidence)
 
     level = rules.level_for("HZ-03")
     verdict = Verdict(

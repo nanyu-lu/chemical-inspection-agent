@@ -13,6 +13,7 @@ version: '2026-11-13.1'
 enabled: true
 ocr_model: qwen-vl-ocr
 long_side: 1600
+min_confidence: 0.60   # 读数把握低于此值 → 不判正常，转人工核对
 
 entries: {}
 

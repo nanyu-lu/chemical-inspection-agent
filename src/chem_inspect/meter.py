@@ -84,6 +84,7 @@ class MeterConfig:
     enabled: bool = True
     ocr_model: str = "qwen-vl-ocr"
     long_side: int = OCR_LONG_SIDE
+    min_confidence: float = 0.60
     entries: dict[str, MeterRange] = field(default_factory=dict)
 
     def lookup(
@@ -117,6 +118,7 @@ class MeterConfig:
             enabled=bool(doc.get("enabled", True)),
             ocr_model=str(doc.get("ocr_model", "qwen-vl-ocr")),
             long_side=int(doc.get("long_side", OCR_LONG_SIDE)),
+            min_confidence=float(doc.get("min_confidence", 0.60)),
             entries=entries,
         )
 
@@ -187,7 +189,9 @@ def read_meter(
     return parse_meter_output(res.text), res
 
 
-def evaluate(reading: MeterReading, rng: MeterRange | None) -> MeterDecision:
+def evaluate(
+    reading: MeterReading, rng: MeterRange | None, *, min_confidence: float = 0.60
+) -> MeterDecision:
     """用规则表判定读数是否异常。没有量程 → 不判异常，转人工。"""
     unit = rng.unit if rng and rng.unit else (reading.unit or "")
 
@@ -197,6 +201,17 @@ def evaluate(reading: MeterReading, rng: MeterRange | None) -> MeterDecision:
             reason="未能读出有效数值，需人工抄录表盘",
             need_review=True,
             unknown_range=rng is None or not rng.has_bounds(),
+        )
+
+    # 读得出数字但没把握（反光/模糊/指针压线）→ 不能算「正常」，转人工复核
+    if reading.confidence < min_confidence:
+        return MeterDecision(
+            is_hazard=False,
+            reason=(
+                f"读数 {reading.value:g}{unit} 但把握不足"
+                f"（{reading.confidence:.2f} < {min_confidence}），请人工核对"
+            ),
+            need_review=True,
         )
 
     if rng is None or not rng.has_bounds():

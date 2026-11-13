@@ -98,10 +98,20 @@ def test_decide_undecidable() -> None:
 
 def test_decide_negative() -> None:
     decision = _decision(
-        SubItemVerdict(present=False, confidence=0.2, evidence="画面清晰，未发现缺陷")
+        SubItemVerdict(present=False, confidence=0.9, evidence="画面清晰，未发现缺陷")
     )
     assert decision.is_hazard is False
     assert decision.need_manual_review is False
+
+
+def test_low_confidence_negative_goes_to_human() -> None:
+    """present=false 但把握不足 → 不能当正常放行。"""
+    decision = _decision(
+        SubItemVerdict(present=False, confidence=0.2, evidence="看不太清")
+    )
+    assert decision.is_hazard is False
+    assert decision.need_manual_review is True
+    assert "低置信未发现" in decision.reason
 
 
 def test_parse_sub_item_rejects_extra_fields() -> None:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""隐患识别 Agent · 最终版线路图（含分支）。
+"""隐患识别 Agent · 业务流程图（含分支）。
 
 画法：
 - 中间一条竖直主链（17 步），卡片颜色表示状态；
@@ -44,18 +44,21 @@ CARD_W = 860
 CARD = "#1A1A19"
 PLAN_CARD = "#1D1A13"
 CARD_STROKE = "#3A3A36"
-MONO_FG = "#9C9A92"
-OUT_FG = "#7E7C75"
+MONO_FG = "#CDCAC2"
+OUT_FG = "#B5B1A7"
 PHASE_COLOR = {"P1": "#EF9F27", "P2": "#9C9A92", "项目组": "#5DCAA5"}
 OK = "#5DCAA5"
 BAD = "#F09595"
 HUMAN = "#EF9F27"
 ACT = "#85B7EB"
 
-NODE_H = {"proc": 78, "dec": 96, "end": 68}
+NODE_H = {"proc": 106, "dec": 134, "end": 106}
 NODE_W = {"proc": 620, "dec": 470, "end": 620}
 LANE_X = {0: 0, 1: 700, -1: -700}
 VGAP = 48
+ROW_PITCH = 168      # 分支区每行的垂直间距（压扁一点，避免整图过长）
+BAND_TOP_PAD = 56
+BAND_BOT_PAD = 72
 
 # 两条纵向回路通道（在卡片与支线之外，不会被遮住）
 GUT_L = 206   # 重拍回路：判不了 → 回到拍摄
@@ -66,18 +69,18 @@ TONE = {"ok": OK, "bad": BAD, "human": HUMAN, "act": ACT, "": "#8A8578"}
 
 def wrap(text: str, width_px: int, size: int) -> list[str]:
     """按像素宽度粗暴折行（中文按 size 估算）。"""
-    max_chars = max(6, int(width_px / size) - 2)
-    lines: list[str] = []
-    cur = ""
+    lines = []
+    cur = ''
+    font = f_sans(size)
     for ch in text:
-        if len(cur) >= max_chars:
+        if cur and font.getlength(cur + ch) > width_px:
             lines.append(cur)
             cur = ch
         else:
             cur += ch
     if cur:
         lines.append(cur)
-    return lines[:3]
+    return lines
 
 
 def draw_node(
@@ -95,24 +98,24 @@ def draw_node(
         pts = [(x + w // 2, y), (x + w, y + h // 2), (x + w // 2, y + h), (x, y + h // 2)]
         d.polygon(pts, fill="#1B1A15", outline=color)
         d.line(pts + [pts[0]], fill=color, width=2)
-        lines = wrap(text, w - 120, 20)
-        total = len(lines) * 26
+        lines = wrap(text, w - 170, 26)
+        total = len(lines) * 36
         ty = y + h // 2 - total // 2 + 3
         for line in lines:
-            d.text((x + w // 2, ty), line, font=f_sans(20), fill="#EDEBE6", anchor="ma")
-            ty += 26
+            d.text((x + w // 2, ty), line, font=f_sans(26), fill="#FFFFFF", anchor="ma")
+            ty += 36
         return
 
     radius = 34 if kind == "end" else 12
     fill = "#17352F" if tone == "ok" else ("#3A1F1F" if tone == "bad" else "#1A1A19")
     d.rounded_rectangle([x, y, x + w, y + h], radius=radius, fill=fill, outline=color, width=2)
     d.rectangle([x + 2, y + 8, x + 8, y + h - 8], fill=color)
-    lines = wrap(text, w - 40, 20)
-    total = len(lines) * 26
+    lines = wrap(text, w - 52, 28)
+    total = len(lines) * 36
     ty = y + h // 2 - total // 2 + 2
     for line in lines:
-        d.text((x + 26, ty), line, font=f_sans(20), fill="#E4E2DC")
-        ty += 26
+        d.text((x + 26, ty), line, font=f_sans(28), fill="#FFFFFF")
+        ty += 36
 
 
 def layout_band(graph: dict, top: int) -> tuple[dict[int, tuple[int, int, int, int]], int, int]:
@@ -122,20 +125,15 @@ def layout_band(graph: dict, top: int) -> tuple[dict[int, tuple[int, int, int, i
     for src, dst, _label in graph["edges"]:
         incoming[dst].append(src)
 
-    lanes_y = {0: top + 46, 1: top + 46, -1: top + 46}
-    pos: dict[int, tuple[int, int, int, int]] = {}
-
+    # Explicit rows make sibling branches align and reserve a clear merge row.
+    rows = graph['rows']
+    pos = {}
     for i, (kind, lane, _text, _tone) in enumerate(nodes):
-        need = lanes_y[lane]
-        for src in incoming[i]:
-            _sx, sy, _sw, sh = pos[src]
-            need = max(need, sy + sh + VGAP)
         w, h = NODE_W[kind], NODE_H[kind]
-        x = CX + LANE_X[lane] - w // 2
-        pos[i] = (x, need, w, h)
-        lanes_y[lane] = need + h + VGAP
+        pos[i] = (CX + LANE_X[lane] - w // 2,
+                  top + BAND_TOP_PAD + rows[i] * ROW_PITCH + (ROW_PITCH - h) // 2, w, h)
 
-    band_bottom = max(y + h for _x, y, _w, h in pos.values()) + 26
+    band_bottom = max(y + h for _x, y, _w, h in pos.values()) + BAND_BOT_PAD
     center = [i for i, n in enumerate(nodes) if n[1] == 0]
     last = center[-1]
     _x, exit_y, _w, exit_h = pos[last]
@@ -151,81 +149,72 @@ def draw_band(
     d.rounded_rectangle(
         [150, top, W - 150, band_bottom], radius=10, fill="#121211", outline="#26261F", width=1
     )
-    d.text((172, top + 10), f"分支线路 · {title}", font=f_sans(17), fill="#6F6B60")
+    d.text((172, top + 10), f"分支线路 · {title}", font=f_sans(17), fill="#B5B1A7")
 
+    edge_labels = []
     for src, dst, label in graph["edges"]:
         sx, sy, sw, sh = pos[src]
-        tx, ty, tw, th = pos[dst]
+        tx, ty, tw, _th = pos[dst]
         s_lane, d_lane = nodes[src][1], nodes[dst][1]
         s_kind = nodes[src][0]
 
-        if d_lane == s_lane:
-            pts = [(sx + sw // 2, sy + sh), (tx + tw // 2, ty)]
-            label_at = (sx + sw // 2 - 30, (sy + sh + ty) // 2) if label else None
-        elif s_kind == "dec" and s_lane == 0:
-            start_x = sx + (sw if d_lane > 0 else 0)
-            pts = [
-                (start_x, sy + sh // 2),
-                (tx + tw // 2, sy + sh // 2),
-                (tx + tw // 2, ty),
-            ]
-            label_at = ((start_x + tx + tw // 2) // 2, sy + sh // 2 - 18)
+        start = (sx + sw // 2, sy + sh)
+        finish = (tx + tw // 2, ty)
+        if s_lane == d_lane:
+            pts = [start, finish]
+            label_at = (start[0] + 48, sy + sh + 28)
+        elif s_kind == 'dec' and d_lane != 0:
+            port = (sx + (sw if d_lane > s_lane else 0), sy + sh // 2)
+            pts = [port, (finish[0], port[1]), finish]
+            label_at = ((port[0] + finish[0]) // 2, port[1] - 20)
         else:
-            drop = sy + sh + 24
-            if d_lane == 0:
-                # 从支线汇回中线：走侧边通道，避免穿过中线上的菱形
-                gutter = CX + (340 if s_lane > 0 else -340)
-                edge_x = tx + (tw if s_lane > 0 else 0)
-                pts = [
-                    (sx + sw // 2, sy + sh),
-                    (sx + sw // 2, drop),
-                    (gutter, drop),
-                    (gutter, ty + th // 2),
-                    (edge_x, ty + th // 2),
-                ]
-                label_at = ((sx + sw // 2 + gutter) // 2, drop - 18)
-            else:
-                pts = [
-                    (sx + sw // 2, sy + sh),
-                    (sx + sw // 2, drop),
-                    (tx + tw // 2, drop),
-                    (tx + tw // 2, ty),
-                ]
-                label_at = ((sx + sw // 2 + tx + tw // 2) // 2, drop - 18)
+            gutter = CX + (350 if s_lane > 0 else -350)
+            approach = ty - 30
+            pts = [start, (start[0], sy + sh + 24),
+                   (gutter, sy + sh + 24), (gutter, approach),
+                   (finish[0], approach), finish]
+            label_at = (start[0] + 48, sy + sh + 22)
 
-        arrow(d, pts, color="#6B6862", head=True)
+        arrow(d, pts, color="#AAA79F", head=True)
         if label and label_at:
             color = OK if label == "是" else BAD
-            d.text(label_at, label, font=f_sans(18), fill=color, anchor="mm")
+            edge_labels.append((label_at, label, color))
 
     for i, (kind, _lane, text, tone) in enumerate(nodes):
         x, y, w, h = pos[i]
         draw_node(d, kind, x, y, w, h, text, tone)
 
+    # Render labels last, with a solid backing so no connector can obscure them.
+    for (lx, ly), label, color in edge_labels:
+        d.rounded_rectangle((lx - 28, ly - 23, lx + 28, ly + 23),
+                            radius=8, fill='#121211', outline=color, width=2)
+        d.text((lx, ly), label, font=f_sans(30), fill=color, anchor='mm')
+
     # —— 出口：不留断头。三类：重拍回路 / 人工回路 / 直接返回 ——
     loops: dict[str, list[int]] = {"retake": [], "human": []}
-    for idx in graph.get("retake", []):
-        x, y, _w, h = pos[idx]
-        cy = y + h // 2
-        arrow(d, [(x, cy), (GUT_L, cy)], color=HUMAN, head=False)
-        loops["retake"].append(cy)
-    for idx in graph.get("human", []):
-        x, y, w, h = pos[idx]
-        cy = y + h // 2
-        arrow(d, [(x + w, cy), (GUT_R, cy)], color=HUMAN, head=False)
-        loops["human"].append(cy)
+    for category, caption in [('retake', '回到 02 · 重新拍摄'),
+                              ('human', '→ 转至 16 · 人工复核')]:
+        for idx in graph.get(category, []):
+            x, y, w, h = pos[idx]
+            cy = y + h // 2
+            if category == "retake":
+                arrow(d, [(x, cy), (GUT_L, cy)], color=HUMAN, head=False)
+            else:
+                arrow(d, [(x + w, cy), (GUT_R, cy)], color=HUMAN, head=False)
+            d.text((x + 20, y + h + 14), caption,
+                   font=f_sans(18), fill=HUMAN)
     for idx in graph.get("exit", []):
         x, y, w, h = pos[idx]
         d.text(
             (x + w, y + h + 8),
             "→ 返回平台 / 前端",
             font=f_sans(17),
-            fill="#7E7C75",
+            fill="#B5B1A7",
             anchor="ra",
         )
     for idx, note in graph.get("notes", []):
         x, y, w, h = pos[idx]
-        d.text((x, y + h + 30), note, font=f_sans(17), fill="#6F6B60")
+        d.text((x, y + h + 30), note, font=f_sans(17), fill="#B5B1A7")
 
     center_nodes = [i for i, n in enumerate(nodes) if n[1] == 0]
     last = center_nodes[-1]
@@ -269,7 +258,7 @@ GRAPHS: dict[int, dict] = {
             ("proc", 1, "分辨率分档：细节 1600 / 常规 1280", "act"),
             ("dec", 0, "命中 ROI 配置？", ""),
             ("proc", -1, "从原图裁剪并放大（≤3×）", "act"),
-            ("proc", 0, "用整帧工作图", "act"),
+            ("proc", 1, "用整帧工作图", "act"),
             ("proc", 0, "送模型判定（第 8 步）", "act"),
         ],
         "edges": [
@@ -409,6 +398,19 @@ GRAPHS: dict[int, dict] = {
 }
 
 
+for key, rows in {
+    1: [0, 1, 2, 3, 4, 5],
+    3: [0, 1, 2, 2, 3, 4, 4, 5],
+    6: [0, 1, 2, 3, 2, 3, 4],
+    8: [0, 1, 2, 3, 4, 5],
+    11: [0, 1, 2, 3, 4, 5, 6, 7],
+    13: [0, 1, 2, 2, 3, 4, 5, 5, 6],
+    15: [0, 1, 2, 2, 3],
+    16: [0, 1, 2, 2, 4],
+}.items():
+    GRAPHS[key]['rows'] = rows
+
+
 
 # (标题, 徽标, 状态, 类别, 阶段, 明细行, 底部说明, 分支图 key)
 STEPS: list[tuple] = [
@@ -458,10 +460,15 @@ STEPS: list[tuple] = [
 
 
 def main() -> int:
+    for key, graph in GRAPHS.items():
+        for idx, node in enumerate(graph['nodes']):
+            if node[0] == 'dec':
+                labels = [label for src, dst, label in graph['edges'] if src == idx]
+                assert sorted(labels) == ['否', '是'], (key, idx, labels)
     gap = 62
     top = 356
 
-    card_h = [108 + 27 * len(s[5]) + (26 if s[6] else 0) for s in STEPS]
+    card_h = [144 + 27 * len(s[5]) + (26 if s[6] else 0) for s in STEPS]
     band_h = [measure_band(GRAPHS[s[7]]) if s[7] else 0 for s in STEPS]
     step_h = [card_h[i] + (40 + band_h[i] if band_h[i] else 0) for i in range(len(STEPS))]
 
@@ -472,7 +479,7 @@ def main() -> int:
     img = Image.new("RGB", (W, height), BG)
     d = ImageDraw.Draw(img)
 
-    d.text((150, 66), "隐患识别 Agent · 最终版线路图", font=f_sans(58), fill=FG)
+    d.text((150, 66), "隐患识别 Agent · 业务流程图", font=f_sans(58), fill=FG)
     d.text(
         (152, 148),
         "v0.3-dev · 2026-11-13 · 主链 17 步；带 ★ 展开 的步骤在下方画成分支线路（◆ 判断 · 是/否 各走一条支线）",
@@ -498,10 +505,11 @@ def main() -> int:
         lx += int(d.textlength(label, font=f_sans(20))) + 56
 
     lx += 20
-    for label in ("← 重拍回路 → 第 2 步", "← 人工回路 → 第 16 步", "→ 返回平台/前端"):
-        d.text((lx, 240), label, font=f_sans(20), fill=HUMAN if "回路" in label else "#7E7C75")
+    for label in ("重拍 → 02", "→ 人工复核 → 16", "→ 返回平台/前端"):
+        d.text((lx, 240), label, font=f_sans(20), fill=HUMAN if "回路" in label else "#B5B1A7")
         lx += int(d.textlength(label, font=f_sans(20))) + 44
 
+    sections = []
     y = top
     card_pos: dict[int, tuple[int, int]] = {}
     all_loops: list[dict[str, list[int]]] = []
@@ -541,11 +549,11 @@ def main() -> int:
         for text in reversed(tags):
             tw = int(d.textlength(text, font=f_sans(17))) + 20
             tc = "#8A8578" if text == "★ 展开" else color
-            d.rounded_rectangle([tx - tw, y + 16, tx, y + 42], radius=8, outline=tc, width=1)
-            d.text((tx - tw + 10, y + 20), text, font=f_sans(17), fill=tc)
+            d.rounded_rectangle([tx - tw, y + 54, tx, y + 80], radius=8, outline=tc, width=1)
+            d.text((tx - tw + 10, y + 58), text, font=f_sans(17), fill=tc)
             tx -= tw + 8
 
-        ty = y + 60
+        ty = y + 96
         for line in lines:
             draw_rich(d, left + 32, ty, line, 19, MONO_FG)
             ty += 27
@@ -555,6 +563,7 @@ def main() -> int:
         if gkey:
             b_top = y + ch + 40
             b_bottom, exit_y, loops = draw_band(d, b_top, GRAPHS[gkey], title)
+            sections.append((index, card_pos[index][0] - 16, b_bottom + 16))
             all_loops.append(loops)
             arrow(d, [(CX, y + ch + 4), (CX, b_top + 22)], color=LINE)
             if index < len(STEPS):
@@ -634,6 +643,11 @@ def main() -> int:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     img.save(OUT, optimize=True)
+    detail_dir = OUT.parent / '隐患识别流程图-分区高清'
+    detail_dir.mkdir(exist_ok=True)
+    for number, section_top, section_bottom in sections:
+        img.crop((120, section_top, W - 120, section_bottom)).save(
+            detail_dir / f'{number:02d}-分支流程.png')
     print(f"✓ {OUT}  ({img.size[0]}x{img.size[1]}, {OUT.stat().st_size // 1024} KB)")
     return 0
 

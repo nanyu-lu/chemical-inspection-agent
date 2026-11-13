@@ -142,6 +142,26 @@ def test_low_confidence_present_is_failure_not_normal(make_client) -> None:
     assert data["data"] == []
 
 
+def test_medium_confidence_hazard_returns_failure(make_client) -> None:
+    """0.45~0.75：规则判隐患，但平台通道不给确定值，回 500 转人工。"""
+    sub = json.dumps(
+        {
+            "present": True,
+            "confidence": 0.55,
+            "evidence": "疑似螺栓缺失，但看不清",
+            "bbox": [100, 100, 300, 300],
+            "undecidable": False,
+            "reason": "",
+        },
+        ensure_ascii=False,
+    )
+    with make_client(sub_json=sub) as c:
+        data = _post(c)
+    assert data["code"] == 500
+    assert "把握不足" in data["message"]
+    assert data["data"] == []
+
+
 def test_unknown_type_is_failure(make_client) -> None:
     with make_client() as c:
         data = _post(c, type="not_exist")

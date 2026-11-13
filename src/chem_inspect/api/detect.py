@@ -201,7 +201,17 @@ def register_detect_routes(app: FastAPI) -> None:
             return fail(f"识别超时（{elapsed_ms} ms > {body.timeout} s）")
 
         if verdict.is_hazard:
-            return ok(_default(doc, entry, "value_defect", "1"), _default(doc, entry, "unit", ""), image_url)
+            # 平台只收一个值：只有「高置信隐患」才回 1；
+            # 0.45~0.75 属于「判了但没把握」→ 回 500 让人看，不冒充确定结论。
+            if verdict.confidence < ctx.rules.conf_review:
+                return fail(
+                    f"判定把握不足（{verdict.confidence:.2f} < {ctx.rules.conf_review}），转人工复核"
+                )
+            return ok(
+                _default(doc, entry, "value_defect", "1"),
+                _default(doc, entry, "unit", ""),
+                image_url,
+            )
         # 模型说 present=true 但规则判为不成立（低置信度）→ 不能当正常，返回失败
         if parsed.present and not verdict.is_hazard:
             return fail(f"置信度不足（{verdict.confidence:.2f}），未达判定阈值")

@@ -26,6 +26,8 @@ class RuleSet:
     version: str
     conf_drop: float
     conf_review: float
+    # present=false 但置信度低于该值 → 视为「不可判定」，不直接当正常
+    conf_negative_min: float = 0.60
     levels: dict[str, str] = field(default_factory=dict)
     actions: dict[str, str] = field(default_factory=dict)
     dedupe_enabled: bool = True
@@ -47,6 +49,7 @@ class RuleSet:
             version=str(data.get("version", "unknown")),
             conf_drop=float(th.get("conf_drop", 0.45)),
             conf_review=float(th.get("conf_review", 0.75)),
+            conf_negative_min=float(th.get("conf_negative_min", 0.60)),
             levels=dict(data.get("levels") or {}),
             actions=dict(data.get("actions") or {}),
             dedupe_enabled=bool(dd.get("enabled", True)),
@@ -187,6 +190,26 @@ def decide_sub_item(
         )
 
     if not output.present:
+        # 低置信度的「没看见」不能当正常：模型常说"没看到"但把握很低，
+        # 直接放行等于把漏检洗成正常。低于阈值一律转人工。
+        if output.confidence < rules.conf_negative_min:
+            detail = output.evidence or output.reason
+            reason = (
+                f"[低置信未发现·阈值 {rules.conf_negative_min}] "
+                f"{item_name}/{sub_name}：未判为缺陷，但把握仅 {output.confidence:.2f}"
+            )
+            if detail:
+                reason += f"；{detail}"
+            return Decision(
+                is_hazard=False,
+                hazard_type=None,
+                level=None,
+                confidence=output.confidence,
+                reason=reason,
+                need_manual_review=True,
+                **common,
+            )
+
         detail = output.evidence or output.reason
         reason = f"{item_name}/{sub_name}：未发现缺陷"
         if detail:
