@@ -34,6 +34,14 @@ from .contracts import (
 )
 from .llm.base import LLMClient
 from .llm.maas import MaasError
+from .meter import (
+    METER_PROMPT,
+    OCR_PROMPT_VERSION,
+    MeterConfig,
+    MeterDecision,
+    evaluate,
+    parse_meter_output,
+)
 from .prompt import PROMPT_VERSION, build_judge_prompt, vl_categories
 from .roi import RoiConfig, crop_roi, map_norm_bbox
 from .rules import RuleSet, decide, decide_sub_item, sop_ref_map
@@ -143,6 +151,90 @@ def _quality_outcome(
         usage=UsageInfo(latency_ms=0),
     )
     return JudgeOutcome(event=event, raw_text="", ok=False, error=reason)
+
+
+def _meter_outcome(
+    *,
+    image_bytes: bytes,
+    frame_ref: FrameRef,
+    store: LocalBlobStore,
+    rules: RuleSet,
+    client: LLMClient,
+    model: str,
+    meter: MeterConfig,
+    network_mode: NetworkMode,
+) -> JudgeOutcome:
+    """OCR 读表事件。模型只读数，超限由量程表判定（无表即转人工）。"""
+    event_id = new_event_id()
+    rng = meter.lookup(frame_ref.point_id)
+    img = imaging.load_image(image_bytes)
+    work = imaging.resize_long_side(img, meter.long_side)
+    work_bytes = imaging.to_jpeg(work)
+    evidence = store.save_bytes(
+        frame_ref.task_id,
+        f"{event_id}_full.jpg",
+        imaging.to_jpeg(imaging.resize_long_side(img, imaging.DEFAULT_LONG_SIDE)),
+        sub="crops",
+    )
+
+    reading = None
+    failure: str | None = None
+    res = None
+    try:
+        res = client.chat_vision(work_bytes, METER_PROMPT, model=model, json_mode=True)
+        reading = parse_meter_output(res.text)
+    except Exception as exc:  # noqa: BLE001 - 读表失败降级，不拖垮整帧
+        failure = f"读表失败：{exc}"
+
+    if reading is None:
+        decision = MeterDecision(
+            is_hazard=False,
+            reason=f"读表不可用（{failure}），请人工抄录表盘",
+            need_review=True,
+            unknown_range=True,
+        )
+    else:
+        decision = evaluate(reading, rng)
+
+    level = rules.level_for("HZ-03")
+    verdict = Verdict(
+        is_hazard=decision.is_hazard,
+        hazard_type="HZ-03" if decision.is_hazard else None,
+        level=level if decision.is_hazard else None,
+        confidence=reading.confidence if reading else 0.0,
+        reason=decision.reason,
+        evidence_crop_uri=evidence,
+        need_manual_review=decision.need_review,
+        other_observations=(
+            f"表计读数：{reading.raw_text}（{reading.value} {reading.unit or ''}）".strip()
+            if reading
+            else ""
+        ),
+        detection_mode="ocr",
+    )
+    event = HazardEvent(
+        event_id=event_id,
+        frame_ref=frame_ref,
+        verdict=verdict,
+        engine=EngineInfo(
+            model_id=res.model if res and res.model else model,
+            prompt_version=OCR_PROMPT_VERSION,
+            rule_version=rules.version,
+            degraded=failure is not None,
+            network_mode=network_mode,
+        ),
+        usage=UsageInfo(
+            prompt_tokens=res.prompt_tokens if res else 0,
+            completion_tokens=res.completion_tokens if res else 0,
+            latency_ms=res.latency_ms if res else 0,
+        ),
+    )
+    return JudgeOutcome(
+        event=event,
+        raw_text=res.text if res else "",
+        ok=failure is None,
+        error=failure,
+    )
 
 
 def judge_frame(
@@ -311,6 +403,7 @@ def judge_frame_multi(
     long_side: int = imaging.DEFAULT_LONG_SIDE,
     quality_gate: bool = False,
     roi: RoiConfig | None = None,
+    meter: MeterConfig | None = None,
 ) -> list[JudgeOutcome]:
     """一帧多事件判定。
 
@@ -320,9 +413,11 @@ def judge_frame_multi(
     - ``quality_gate=True`` 时先过质量门禁：不合格直接「需重拍」，一次模型都不调。
     - 分辨率按子项观察条件分档：任一子项要求近景细节（丝扣/铭牌/表盘）→ 1600。
     - ``roi`` 命中时：从**原图**裁出该区域放大后再判，bbox 映射回整图坐标。
+    - ``meter`` 命中（该点位配了量程）时，额外跑一次 OCR 读数并追加事件，
+      超限判定由量程表完成；没配量程则只给读数 + 人工。
     """
     if check_items is None or not check_items.specs:
-        return [
+        outcomes = [
             judge_frame(
                 image_bytes,
                 frame_ref=frame_ref,
@@ -337,6 +432,20 @@ def judge_frame_multi(
                 quality_gate=quality_gate,
             )
         ]
+        if meter is not None and meter.lookup(frame_ref.point_id) is not None:
+            outcomes.append(
+                _meter_outcome(
+                    image_bytes=image_bytes,
+                    frame_ref=frame_ref,
+                    store=store,
+                    rules=rules,
+                    client=client,
+                    model=meter.ocr_model,
+                    meter=meter,
+                    network_mode=network_mode,
+                )
+            )
+        return outcomes
 
     observation = " ".join(spec.observation for spec in check_items.specs)
     prepared = imaging.preprocess(
@@ -539,7 +648,21 @@ def judge_frame_multi(
         return JudgeOutcome(event=event, raw_text=res.text, ok=True)
 
     with ThreadPoolExecutor(max_workers=check_items.concurrency) as pool:
-        return list(pool.map(run_one, check_items.specs))
+        outcomes = list(pool.map(run_one, check_items.specs))
+    if meter is not None and meter.lookup(frame_ref.point_id) is not None:
+        outcomes.append(
+            _meter_outcome(
+                image_bytes=image_bytes,
+                frame_ref=frame_ref,
+                store=store,
+                rules=rules,
+                client=client,
+                model=meter.ocr_model,
+                meter=meter,
+                network_mode=network_mode,
+            )
+        )
+    return outcomes
 
 
 __all__ = [

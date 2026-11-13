@@ -181,6 +181,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "enabled": bool(ctx.roi and ctx.roi.enabled),
                 "entries": len(ctx.roi.entries) if ctx.roi else 0,
             },
+            "meter": {
+                "enabled": bool(ctx.meter and ctx.meter.enabled),
+                "entries": len(ctx.meter.entries) if ctx.meter else 0,
+                "ocr_model": ctx.meter.ocr_model if ctx.meter else None,
+            },
             "max_long_side": ctx.settings.max_long_side,
         }
 

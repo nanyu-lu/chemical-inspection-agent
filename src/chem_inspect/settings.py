@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # ROI 裁剪复判：命中 config/point_roi.yaml 时从原图裁出区域放大后再判
     roi_enabled: bool = True
 
+    # OCR 读表（HZ-03）：命中 config/meter_ranges.yaml 的点位才额外调一次 OCR
+    meter_enabled: bool = True
+
     # 图像/视频
     max_long_side: int = 1280   # 小目标（安全帽）需要足够分辨率，别压太狠
     video_fps: float = 0.5      # 视频抽帧频率（帧/秒）

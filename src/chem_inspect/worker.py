@@ -112,6 +112,7 @@ class FrameWorker:
                     long_side=self.ctx.settings.max_long_side,
                     quality_gate=self.ctx.settings.quality_gate_enabled,
                     roi=self.ctx.roi,
+                    meter=self.ctx.meter,
                 )
                 for outcome in outcomes:
                     persist_event(s, outcome.event, frame=frame, rules=self.ctx.rules)

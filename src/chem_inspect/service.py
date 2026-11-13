@@ -21,6 +21,7 @@ from .db import Event, Frame, LLMUsage, Task, naive_utcnow
 from .llm.base import LLMClient
 from .llm.maas import MaasClient
 from .llm.mock import MockClient
+from .meter import MeterConfig
 from .prompt import load_taxonomy
 from .roi import RoiConfig
 from .rules import RuleSet
@@ -39,6 +40,7 @@ class AppContext:
     model: str
     check_items: PilotCheckItems | None = None
     roi: RoiConfig | None = None
+    meter: MeterConfig | None = None
 
 
 def load_points(path: Path) -> dict[str, dict[str, Any]]:
@@ -242,6 +244,11 @@ def build_context(settings: Settings) -> AppContext:
         load_pilot_check_items(cfg) if settings.check_items_pilot else None
     )
     roi = RoiConfig.from_yaml(cfg / "point_roi.yaml") if settings.roi_enabled else None
+    meter = (
+        MeterConfig.from_yaml(cfg / "meter_ranges.yaml")
+        if settings.meter_enabled
+        else None
+    )
     return AppContext(
         settings=settings,
         store=LocalBlobStore(settings.data_dir / "blobs"),
@@ -252,5 +259,6 @@ def build_context(settings: Settings) -> AppContext:
         model=settings.maas_vision_model,
         check_items=check_items,
         roi=roi,
+        meter=meter,
     )
 
