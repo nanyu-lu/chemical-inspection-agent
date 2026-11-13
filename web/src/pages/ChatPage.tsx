@@ -312,48 +312,46 @@ export default function ChatPage() {
         </div>
 
         <div className="chat-composer">
-          <Upload.Dragger
-            multiple
-            accept="image/*"
-            showUploadList={false}
-            beforeUpload={(file) => {
-              setFiles((prev) => [...prev, file as File])
-              return false
-            }}
-            className="composer-drop"
-          >
-            <div className="composer-drop-inner">
-              <PictureOutlined style={{ fontSize: 18, color: '#1677ff' }} />
-              <span className="composer-drop-text">
-                {files.length
-                  ? `已选 ${files.length} 张：${files.map((f) => f.name).join('、')}`
-                  : '尚未选择图片 · 拖拽到这里或点击添加'}
-              </span>
-              {files.length > 0 && (
-                <Button
-                  size="small"
-                  type="link"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setFiles([])
-                  }}
-                >
-                  清空
-                </Button>
-              )}
-            </div>
-          </Upload.Dragger>
-
-          <div className="composer-actions">
+          <div className="composer-row">
             <Select
               value={pointId}
               onChange={setPointId}
-              style={{ width: 260 }}
+              style={{ width: 250 }}
               options={points.map((p) => ({ value: p.id, label: `${p.id} · ${p.name}` }))}
             />
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              每张约 9 次模型调用、8~15 秒；判隐患会再加一次换模型复核。
-            </Typography.Text>
+
+            <Upload.Dragger
+              multiple
+              accept="image/*"
+              showUploadList={false}
+              beforeUpload={(file) => {
+                setFiles((prev) => [...prev, file as File])
+                return false
+              }}
+              className="composer-drop"
+            >
+              <div className="composer-drop-inner">
+                <PictureOutlined style={{ fontSize: 16, color: '#1677ff' }} />
+                <span className="composer-drop-text">
+                  {files.length
+                    ? `已选 ${files.length} 张：${files.map((f) => f.name).join('、')}`
+                    : '尚未选择图片 · 拖拽到这里或点击添加'}
+                </span>
+                {files.length > 0 && (
+                  <Button
+                    size="small"
+                    type="text"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setFiles([])
+                    }}
+                  >
+                    清空
+                  </Button>
+                )}
+              </div>
+            </Upload.Dragger>
+
             <Button
               type="primary"
               icon={<SendOutlined />}
@@ -364,6 +362,10 @@ export default function ChatPage() {
               发送识别
             </Button>
           </div>
+
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            每张约 9 次模型调用、8~15 秒；判为隐患会再加一次换模型复核。
+          </Typography.Text>
         </div>
       </section>
 
