@@ -177,6 +177,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "check_items_pilot": bool(ctx.check_items and ctx.check_items.enabled),
             "check_items_count": len(ctx.check_items.specs) if ctx.check_items else 0,
             "quality_gate": ctx.settings.quality_gate_enabled,
+            "roi": {
+                "enabled": bool(ctx.roi and ctx.roi.enabled),
+                "entries": len(ctx.roi.entries) if ctx.roi else 0,
+            },
             "max_long_side": ctx.settings.max_long_side,
         }
 
