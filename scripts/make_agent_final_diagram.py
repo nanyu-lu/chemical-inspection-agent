@@ -53,9 +53,13 @@ HUMAN = "#EF9F27"
 ACT = "#85B7EB"
 
 NODE_H = {"proc": 78, "dec": 96, "end": 68}
-NODE_W = {"proc": 660, "dec": 470, "end": 640}
-LANE_X = {0: 0, 1: 660, -1: -660}
+NODE_W = {"proc": 620, "dec": 470, "end": 620}
+LANE_X = {0: 0, 1: 700, -1: -700}
 VGAP = 48
+
+# 两条纵向回路通道（在卡片与支线之外，不会被遮住）
+GUT_L = 206   # 重拍回路：判不了 → 回到拍摄
+GUT_R = 2292  # 人工回路：转人工 → 输出/复核
 
 TONE = {"ok": OK, "bad": BAD, "human": HUMAN, "act": ACT, "": "#8A8578"}
 
@@ -138,7 +142,9 @@ def layout_band(graph: dict, top: int) -> tuple[dict[int, tuple[int, int, int, i
     return pos, band_bottom, exit_y + exit_h
 
 
-def draw_band(d: ImageDraw.ImageDraw, top: int, graph: dict, title: str) -> tuple[int, int]:
+def draw_band(
+    d: ImageDraw.ImageDraw, top: int, graph: dict, title: str
+) -> tuple[int, int, dict[str, list[int]]]:
     nodes = graph["nodes"]
     pos, band_bottom, exit_y = layout_band(graph, top)
 
@@ -155,7 +161,7 @@ def draw_band(d: ImageDraw.ImageDraw, top: int, graph: dict, title: str) -> tupl
 
         if d_lane == s_lane:
             pts = [(sx + sw // 2, sy + sh), (tx + tw // 2, ty)]
-            label_at = (sx + sw // 2 + 26, (sy + sh + ty) // 2) if label else None
+            label_at = (sx + sw // 2 - 30, (sy + sh + ty) // 2) if label else None
         elif s_kind == "dec" and s_lane == 0:
             start_x = sx + (sw if d_lane > 0 else 0)
             pts = [
@@ -196,7 +202,35 @@ def draw_band(d: ImageDraw.ImageDraw, top: int, graph: dict, title: str) -> tupl
         x, y, w, h = pos[i]
         draw_node(d, kind, x, y, w, h, text, tone)
 
-    return band_bottom, exit_y
+    # —— 出口：不留断头。三类：重拍回路 / 人工回路 / 直接返回 ——
+    loops: dict[str, list[int]] = {"retake": [], "human": []}
+    for idx in graph.get("retake", []):
+        x, y, _w, h = pos[idx]
+        cy = y + h // 2
+        arrow(d, [(x, cy), (GUT_L, cy)], color=HUMAN, head=False)
+        loops["retake"].append(cy)
+    for idx in graph.get("human", []):
+        x, y, w, h = pos[idx]
+        cy = y + h // 2
+        arrow(d, [(x + w, cy), (GUT_R, cy)], color=HUMAN, head=False)
+        loops["human"].append(cy)
+    for idx in graph.get("exit", []):
+        x, y, w, h = pos[idx]
+        d.text(
+            (x + w, y + h + 8),
+            "→ 返回平台 / 前端",
+            font=f_sans(17),
+            fill="#7E7C75",
+            anchor="ra",
+        )
+    for idx, note in graph.get("notes", []):
+        x, y, w, h = pos[idx]
+        d.text((x, y + h + 30), note, font=f_sans(17), fill="#6F6B60")
+
+    center_nodes = [i for i, n in enumerate(nodes) if n[1] == 0]
+    last = center_nodes[-1]
+    _x, exit_y, _w, exit_h = pos[last]
+    return band_bottom, exit_y + exit_h, loops
 
 
 def measure_band(graph: dict) -> int:
@@ -208,6 +242,7 @@ def measure_band(graph: dict) -> int:
 
 GRAPHS: dict[int, dict] = {
     1: {
+        "exit": [4],
         "nodes": [
             ("proc", 0, "收到请求：url/type/id 或上传文件", ""),
             ("dec", 0, "是平台通道？", ""),
@@ -226,6 +261,7 @@ GRAPHS: dict[int, dict] = {
         ],
     },
     3: {
+        "retake": [2],
         "nodes": [
             ("proc", 0, "EXIF 方向纠正", "act"),
             ("dec", 0, "质量门禁通过？", ""),
@@ -234,6 +270,7 @@ GRAPHS: dict[int, dict] = {
             ("dec", 0, "命中 ROI 配置？", ""),
             ("proc", -1, "从原图裁剪并放大（≤3×）", "act"),
             ("proc", 0, "用整帧工作图", "act"),
+            ("proc", 0, "送模型判定（第 8 步）", "act"),
         ],
         "edges": [
             (0, 1, ""),
@@ -242,9 +279,13 @@ GRAPHS: dict[int, dict] = {
             (3, 4, ""),
             (4, 5, "是"),
             (4, 6, "否"),
+            (5, 7, ""),
+            (6, 7, ""),
         ],
     },
     6: {
+        "human": [5],
+        "exit": [3],
         "nodes": [
             ("proc", 0, "逐子项 1 次调用（并发 4，≤9 次）", "act"),
             ("dec", 0, "该点位配了量程？", ""),
@@ -264,6 +305,7 @@ GRAPHS: dict[int, dict] = {
         ],
     },
     8: {
+        "human": [4],
         "nodes": [
             ("proc", 0, "qwen3-vl-plus 只看这一个子项", "act"),
             ("dec", 0, "返回合法 JSON？", ""),
@@ -282,6 +324,8 @@ GRAPHS: dict[int, dict] = {
         ],
     },
     11: {
+        "human": [2, 6],
+        "exit": [4],
         "nodes": [
             ("proc", 0, "读 present / confidence / undecidable", ""),
             ("dec", 0, "undecidable = true？", ""),
@@ -303,6 +347,7 @@ GRAPHS: dict[int, dict] = {
         ],
     },
     13: {
+        "human": [6],
         "nodes": [
             ("proc", 0, "已判隐患 + bbox", ""),
             ("dec", 0, "触发复核？（平台通道跳过）", ""),
@@ -344,6 +389,8 @@ GRAPHS: dict[int, dict] = {
         ],
     },
     16: {
+        "exit": [2, 3, 4],
+        "notes": [(2, "500 → 平台显示「未识别」→ 重新派拍（回到第 2 步）")],
         "nodes": [
             ("proc", 0, "最终结论", ""),
             ("dec", 0, "平台通道？", ""),
@@ -450,10 +497,18 @@ def main() -> int:
         d.text((lx + 16, 240), label, font=f_sans(20), fill="#C9C5B9")
         lx += int(d.textlength(label, font=f_sans(20))) + 56
 
+    lx += 20
+    for label in ("← 重拍回路 → 第 2 步", "← 人工回路 → 第 16 步", "→ 返回平台/前端"):
+        d.text((lx, 240), label, font=f_sans(20), fill=HUMAN if "回路" in label else "#7E7C75")
+        lx += int(d.textlength(label, font=f_sans(20))) + 44
+
     y = top
+    card_pos: dict[int, tuple[int, int]] = {}
+    all_loops: list[dict[str, list[int]]] = []
     for index, step in enumerate(STEPS, start=1):
         title, badge, status, acc, phase, lines, output, gkey = step
         ch = card_h[index - 1]
+        card_pos[index] = (y, ch)
         color = PHASE_COLOR[phase or "P1"] if status == "plan" else ACC[acc]
         fill = PLAN_CARD if status == "plan" else CARD
         left = CX - CARD_W // 2
@@ -499,7 +554,8 @@ def main() -> int:
 
         if gkey:
             b_top = y + ch + 40
-            b_bottom, exit_y = draw_band(d, b_top, GRAPHS[gkey], title)
+            b_bottom, exit_y, loops = draw_band(d, b_top, GRAPHS[gkey], title)
+            all_loops.append(loops)
             arrow(d, [(CX, y + ch + 4), (CX, b_top + 22)], color=LINE)
             if index < len(STEPS):
                 arrow(d, [(CX, exit_y + 4), (CX, b_bottom + gap - 6)], color=LINE)
@@ -508,6 +564,44 @@ def main() -> int:
             if index < len(STEPS):
                 arrow(d, [(CX, y + ch + 6), (CX, y + ch + gap - 6)], color=LINE)
             y += ch + gap
+
+    # —— 两条纵向回路：重拍（左） / 转人工（右） ——
+    retake_ys = [cy for loops in all_loops for cy in loops["retake"]]
+    human_ys = [cy for loops in all_loops for cy in loops["human"]]
+
+    if retake_ys:
+        tgt_y = card_pos[2][0] + card_pos[2][1] // 2
+        d.line([(GUT_L, min(retake_ys)), (GUT_L, max(retake_ys))], fill=HUMAN, width=3)
+        d.line([(GUT_L, tgt_y), (GUT_L, min(retake_ys))], fill=HUMAN, width=3)
+        arrow(
+            d,
+            [(GUT_L, tgt_y), (CX - CARD_W // 2 - 4, tgt_y)],
+            color=HUMAN,
+            head=True,
+        )
+        d.text(
+            (GUT_L + 14, tgt_y - 34),
+            "重拍回路 → 回到第 2 步重新拍摄",
+            font=f_sans(19),
+            fill=HUMAN,
+        )
+
+    if human_ys:
+        tgt_y = card_pos[16][0] + card_pos[16][1] // 2
+        d.line([(GUT_R, min(human_ys)), (GUT_R, max(human_ys))], fill=HUMAN, width=3)
+        d.line([(GUT_R, tgt_y), (GUT_R, min(human_ys))], fill=HUMAN, width=3)
+        arrow(
+            d,
+            [(GUT_R, tgt_y), (CX + CARD_W // 2 + 4, tgt_y)],
+            color=HUMAN,
+            head=True,
+        )
+        d.text(
+            (GUT_R - 300, tgt_y - 34),
+            "人工回路 → 转人工复核（第 16 步）",
+            font=f_sans(19),
+            fill=HUMAN,
+        )
 
     d.line([(150, band_top), (W - 150, band_top)], fill=CARD_STROKE, width=2)
     d.text((150, band_top + 24), "当前状态", font=f_sans(28), fill=FG)
