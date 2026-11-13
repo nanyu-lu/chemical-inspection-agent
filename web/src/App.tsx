@@ -4,12 +4,14 @@ import { Alert, Layout, Menu, Space, Tag, Typography } from 'antd'
 import {
   AlertOutlined,
   BarChartOutlined,
+  CommentOutlined,
   UnorderedListOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
 import { api } from './api'
 import type { Health } from './types'
 import UploadPage from './pages/UploadPage'
+import ChatPage from './pages/ChatPage'
 import TasksPage from './pages/TasksPage'
 import TaskDetailPage from './pages/TaskDetailPage'
 import BoardPage from './pages/BoardPage'
@@ -18,6 +20,7 @@ import StatsPage from './pages/StatsPage'
 const { Header, Content, Sider } = Layout
 
 const NAV = [
+  { key: '/', icon: <CommentOutlined />, label: <Link to="/">对话巡检</Link> },
   { key: '/upload', icon: <UploadOutlined />, label: <Link to="/upload">上传巡检</Link> },
   { key: '/tasks', icon: <UnorderedListOutlined />, label: <Link to="/tasks">巡检任务</Link> },
   { key: '/board', icon: <AlertOutlined />, label: <Link to="/board">隐患看板</Link> },
@@ -36,7 +39,11 @@ export default function App() {
       .catch((e: unknown) => setError(String(e)))
   }, [])
 
-  const selected = NAV.find((item) => location.pathname.startsWith(item.key))?.key ?? '/upload'
+  const selected =
+    location.pathname === '/'
+      ? '/'
+      : (NAV.find((item) => item.key !== '/' && location.pathname.startsWith(item.key))?.key ??
+        '/')
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -66,7 +73,7 @@ export default function App() {
           />
         </Sider>
         <Content>
-          <div className="page">
+          <div className={location.pathname === '/' ? 'page page-flush' : 'page'}>
             {error && (
               <Alert
                 type="error"
@@ -77,13 +84,13 @@ export default function App() {
               />
             )}
             <Routes>
-              <Route path="/" element={<Navigate to="/upload" replace />} />
+              <Route path="/" element={<ChatPage />} />
               <Route path="/upload" element={<UploadPage />} />
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
               <Route path="/board" element={<BoardPage />} />
               <Route path="/stats" element={<StatsPage />} />
-              <Route path="*" element={<Navigate to="/upload" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
         </Content>

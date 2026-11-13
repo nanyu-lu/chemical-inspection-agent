@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
@@ -107,6 +108,29 @@ def _save_evidence(
     )
 
 
+class TraceList(list):
+    """运行链路容器：每追加一步就回调一次，供前端"边跑边看"。"""
+
+    def __init__(self, on_change: Any = None) -> None:
+        super().__init__()
+        self._on_change = on_change
+
+    def append(self, item: Any) -> None:  # type: ignore[override]
+        super().append(item)
+        if self._on_change is not None:
+            try:
+                self._on_change(list(self))
+            except Exception as exc:  # noqa: BLE001 - 回调失败不能影响判定
+                logging.getLogger("chem_inspect.pipeline").warning("trace 回调失败：%s", exc)
+
+
+def _trace(log: list[dict[str, Any]] | None, step: str, **fields: Any) -> None:
+    """把一步写进运行链路（trace）。log 为 None 时零开销。"""
+    if log is None:
+        return
+    log.append({"step": step, **fields})
+
+
 def _quality_outcome(
     *,
     frame_ref: FrameRef,
@@ -164,6 +188,7 @@ def _meter_outcome(
     model: str,
     meter: MeterConfig,
     network_mode: NetworkMode,
+    trace_sink: list[dict[str, Any]] | None = None,
 ) -> JudgeOutcome:
     """OCR 读表事件。模型只读数，超限由量程表判定（无表即转人工）。"""
     event_id = new_event_id()
@@ -196,6 +221,29 @@ def _meter_outcome(
         )
     else:
         decision = evaluate(reading, rng, min_confidence=meter.min_confidence)
+
+    _trace(
+        trace_sink,
+        "meter",
+        model=meter.ocr_model,
+        reading=reading.model_dump() if reading else None,
+        latency_ms=res.latency_ms if res else 0,
+        decision={
+            "is_hazard": decision.is_hazard,
+            "need_review": decision.need_review,
+            "unknown_range": decision.unknown_range,
+            "reason": (decision.reason or "")[:300],
+        },
+        range={
+            "unit": rng.unit,
+            "normal_min": rng.normal_min,
+            "normal_max": rng.normal_max,
+            "min": rng.min_value,
+            "max": rng.max_value,
+        }
+        if rng
+        else None,
+    )
 
     level = rules.level_for("HZ-03")
     verdict = Verdict(
@@ -406,6 +454,7 @@ def judge_frame_multi(
     roi: RoiConfig | None = None,
     meter: MeterConfig | None = None,
     verify_model: str | None = None,
+    trace_sink: list[dict[str, Any]] | None = None,
 ) -> list[JudgeOutcome]:
     """一帧多事件判定。
 
@@ -437,6 +486,7 @@ def judge_frame_multi(
             )
         ]
         if meter is not None and meter.lookup(frame_ref.point_id) is not None:
+            _trace(trace_sink, "meter", enabled=True, model=meter.ocr_model)
             outcomes.append(
                 _meter_outcome(
                     image_bytes=image_bytes,
@@ -447,6 +497,7 @@ def judge_frame_multi(
                     model=meter.ocr_model,
                     meter=meter,
                     network_mode=network_mode,
+                    trace_sink=trace_sink,
                 )
             )
         return outcomes
@@ -460,7 +511,23 @@ def judge_frame_multi(
     work = prepared.work
     work_bytes = prepared.work_bytes
 
+    _trace(
+        trace_sink,
+        "preprocess",
+        input_size=[prepared.original.size[0], prepared.original.size[1]],
+        long_side=prepared.long_side,
+        work_size=[work.size[0], work.size[1]],
+        quality=prepared.quality.as_dict(),
+    )
+
     if quality_gate and not prepared.quality.ok:
+        _trace(
+            trace_sink,
+            "quality_gate",
+            passed=False,
+            reasons=list(prepared.quality.reasons),
+            model_calls=0,
+        )
         return [
             _quality_outcome(
                 frame_ref=frame_ref,
@@ -477,6 +544,16 @@ def judge_frame_multi(
 
     original = prepared.original
     roi_cache: dict[tuple[float, float, float, float, int], tuple[bytes, tuple[int, int, int, int]]] = {}
+
+    _trace(
+        trace_sink,
+        "dispatch",
+        sub_items=[spec.sub_code for spec in check_items.specs],
+        prompt_version=check_items.prompt_version,
+        concurrency=check_items.concurrency,
+        max_calls=check_items.max_calls_per_frame,
+        verify_model=verify_model,
+    )
 
     def spec_payload(
         spec: SubItemSpec,
@@ -507,6 +584,8 @@ def judge_frame_multi(
             spec, point, version=check_items.prompt_version
         )
         spec_bytes, roi_rect = spec_payload(spec)
+        if roi_rect is not None:
+            _trace(trace_sink, "roi", sub=spec.sub_code, rect=list(roi_rect))
         evidence_img = original if roi_rect is not None else work
         res = None
         parsed: SubItemVerdict | None = None
@@ -585,6 +664,28 @@ def judge_frame_multi(
         if roi_rect is not None and parsed.bbox:
             bbox_norm = map_norm_bbox(parsed.bbox, roi_rect, original.size)
 
+        _trace(
+            trace_sink,
+            "judge",
+            sub=spec.sub_code,
+            name=spec.sub_name,
+            item=spec.item_code,
+            model=res.model or model,
+            prompt=(prompt or "")[:1600],
+            response=(res.text or "")[:2000],
+            latency_ms=res.latency_ms,
+            prompt_tokens=res.prompt_tokens,
+            completion_tokens=res.completion_tokens,
+            decision={
+                "is_hazard": decision.is_hazard,
+                "confidence": decision.confidence,
+                "level": decision.level,
+                "need_review": decision.need_manual_review,
+                "reason": (decision.reason or "")[:300],
+            },
+            bbox=bbox_norm,
+        )
+
         bbox_px: list[float] | None = None
         if parsed.present and bbox_norm:
             bbox_px = Detection(
@@ -631,6 +732,16 @@ def judge_frame_multi(
                 name=spec.sub_name,
                 criteria=spec.criteria,
                 boundary=spec.boundary,
+            )
+            _trace(
+                trace_sink,
+                "verify",
+                sub=spec.sub_code,
+                model=verify_model,
+                available=vr.available,
+                confirmed=vr.confirmed,
+                confidence=vr.confidence,
+                reason=(vr.reason or "")[:300],
             )
             if not vr.available:
                 verdict_review = True
@@ -691,6 +802,7 @@ def judge_frame_multi(
                 model=meter.ocr_model,
                 meter=meter,
                 network_mode=network_mode,
+                trace_sink=trace_sink,
             )
         )
     return outcomes
@@ -698,6 +810,7 @@ def judge_frame_multi(
 
 __all__ = [
     "JudgeOutcome",
+    "TraceList",
     "judge_frame",
     "judge_frame_multi",
     "parse_judge_output",

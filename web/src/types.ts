@@ -83,6 +83,11 @@ export interface HazardEvent {
   created_at: string
 }
 
+export interface TraceStep {
+  step: 'preprocess' | 'quality_gate' | 'dispatch' | 'roi' | 'judge' | 'verify' | 'meter' | string
+  [key: string]: unknown
+}
+
 export interface TaskFrame {
   frame_id: string
   status: string
@@ -93,6 +98,7 @@ export interface TaskFrame {
   captured_at: string
   event: HazardEvent | null
   events?: HazardEvent[]
+  trace?: TraceStep[]
 }
 
 export interface TaskSummary {

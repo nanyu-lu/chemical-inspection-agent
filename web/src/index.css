@@ -28,3 +28,151 @@ body {
   font-weight: 600;
   line-height: 1.2;
 }
+
+/* ===== 对话式主界面 ===== */
+.page-flush {
+  padding: 0;
+}
+
+.chat-shell {
+  display: flex;
+  height: calc(100vh - 64px);
+  background: #fff;
+}
+
+.chat-side {
+  width: 260px;
+  border-right: 1px solid #f0f0f0;
+  display: flex;
+  flex-direction: column;
+  background: #fafafa;
+}
+
+.chat-side-head {
+  padding: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.chat-side-list {
+  flex: 1;
+  overflow: auto;
+  padding: 8px;
+}
+
+.chat-session {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.chat-session:hover {
+  background: #f0f2f5;
+}
+
+.chat-session.active {
+  background: #e6f4ff;
+  border-color: #91caff;
+}
+
+.chat-session-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.chat-session-meta {
+  font-size: 11px;
+  color: #8c8c8c;
+  margin-top: 2px;
+}
+
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-main-head {
+  padding: 10px 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.chat-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px 8px;
+  background: #f7f8fa;
+}
+
+.chat-empty {
+  max-width: 560px;
+  margin: 12vh auto 0;
+  text-align: center;
+}
+
+.chat-row {
+  display: flex;
+  margin-bottom: 14px;
+}
+
+.chat-row-user {
+  justify-content: flex-end;
+}
+
+.chat-row-ai {
+  justify-content: flex-start;
+}
+
+.chat-bubble {
+  max-width: 780px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.chat-bubble-user {
+  background: #1677ff;
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-bubble-user .ant-typography {
+  color: #e6f4ff;
+}
+
+.chat-bubble-ai {
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-bottom-left-radius: 4px;
+}
+
+.chat-composer {
+  border-top: 1px solid #f0f0f0;
+  padding: 10px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff;
+}
+
+.verdict-card {
+  border: 1px solid #f0f0f0;
+  border-left-width: 3px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff;
+}
+
+.verdict-hazard {
+  border-left-color: #ff4d4f;
+}
+
+.verdict-normal {
+  border-left-color: #52c41a;
+}

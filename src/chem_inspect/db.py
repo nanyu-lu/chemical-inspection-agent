@@ -68,6 +68,8 @@ class Frame(Base):
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text, default=None)
+    # 运行链路 / 思考链：一次判定里每个步骤的 JSON（含 prompt 原文、模型原文、裁决依据）
+    trace_json: Mapped[str | None] = mapped_column(Text, default=None)
 
 
 class Event(Base):
@@ -134,7 +136,7 @@ _SessionLocal: sessionmaker[Session] | None = None
 
 
 def _migrate_sqlite(engine) -> None:
-    """SQLite 轻量迁移：老库补 45 项试点列，不删不改已有数据。"""
+    """SQLite 轻量迁移：老库补列，不删不改已有数据。"""
     if engine.dialect.name != "sqlite":
         return
     wanted = {
@@ -153,6 +155,12 @@ def _migrate_sqlite(engine) -> None:
             "CREATE INDEX IF NOT EXISTS ix_events_check_item_code "
             "ON events (check_item_code)"
         )
+
+        # frames：运行链路（思考链）原文
+        frows = conn.exec_driver_sql("PRAGMA table_info(frames)").fetchall()
+        fcols = {row[1] for row in frows}
+        if "trace_json" not in fcols:
+            conn.exec_driver_sql("ALTER TABLE frames ADD COLUMN trace_json TEXT")
 
 
 def init_db(db_path: Path) -> Session:

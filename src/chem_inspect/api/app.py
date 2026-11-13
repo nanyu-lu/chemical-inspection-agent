@@ -102,6 +102,12 @@ def task_dict(t: Task) -> dict[str, Any]:
 def frame_dict(f: Frame, events: list[Event], ctx: AppContext) -> dict[str, Any]:
     # 兼容旧前端：event 取第一条隐患（没有隐患则取第一条结论）；events 保留全部。
     primary = next((e for e in events if e.is_hazard), events[0] if events else None)
+    trace: list[dict[str, Any]] = []
+    if getattr(f, "trace_json", None):
+        try:
+            trace = json.loads(f.trace_json)
+        except (TypeError, ValueError):
+            trace = []
     return {
         "frame_id": f.id,
         "status": f.status,
@@ -112,6 +118,7 @@ def frame_dict(f: Frame, events: list[Event], ctx: AppContext) -> dict[str, Any]
         "captured_at": _iso(f.captured_at),
         "event": event_dict(primary, ctx) if primary else None,
         "events": [event_dict(e, ctx) for e in events],
+        "trace": trace,
     }
 
 
@@ -267,6 +274,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {
                 **task_dict(task),
                 "frames": [frame_dict(f, by_frame.get(f.id, []), ctx) for f in frames],
+            }
+
+    # ---------------------------------------------------------------- 运行链路
+
+    @app.get("/api/v1/frames/{frame_id}/trace")
+    def get_frame_trace(frame_id: str) -> dict[str, Any]:
+        """单帧完整运行链路（思考链）：预处理 → 每个子项 prompt/响应/裁决 → 复核 → 联网。"""
+        with session_scope() as s:
+            frame = s.get(Frame, frame_id)
+            if frame is None:
+                raise HTTPException(404, "帧不存在")
+            trace: list[dict[str, Any]] = []
+            if getattr(frame, "trace_json", None):
+                try:
+                    trace = json.loads(frame.trace_json)
+                except (TypeError, ValueError):
+                    trace = []
+            return {
+                "frame_id": frame.id,
+                "task_id": frame.task_id,
+                "status": frame.status,
+                "error": frame.error,
+                "steps": len(trace),
+                "trace": trace,
             }
 
     # ---------------------------------------------------------------- 上传

@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import {
   Alert,
   Badge,
+  Button,
   Card,
   Col,
   Descriptions,
+  Drawer,
   Empty,
   Image,
   Progress,
@@ -16,7 +18,8 @@ import {
   Typography,
 } from 'antd'
 import { api } from '../api'
-import type { TaskDetail } from '../types'
+import FrameTrace from '../components/FrameTrace'
+import type { TaskDetail, TaskFrame } from '../types'
 
 const STATUS_TEXT: Record<string, string> = {
   pending: '排队中',
@@ -29,6 +32,7 @@ export default function TaskDetailPage() {
   const { taskId = '' } = useParams()
   const [task, setTask] = useState<TaskDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [traceFrame, setTraceFrame] = useState<TaskFrame | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -162,12 +166,35 @@ export default function TaskDetailPage() {
                       {frame.error ?? primary?.reason ?? '本次未发现检查项内隐患'}
                     </Typography.Text>
                   )}
+
+                  <div style={{ marginTop: 8, textAlign: 'right' }}>
+                    <Button size="small" type="link" onClick={() => setTraceFrame(frame)}>
+                      运行链路（{frame.trace?.length ?? 0} 步）→
+                    </Button>
+                  </div>
                 </Card>
               </Col>
             )
           })}
         </Row>
       )}
+
+      <Drawer
+        title={`运行链路 · 帧 ${traceFrame?.frame_id.slice(0, 8) ?? ''}`}
+        width={760}
+        open={Boolean(traceFrame)}
+        onClose={() => setTraceFrame(null)}
+        destroyOnClose
+      >
+        {traceFrame?.url && (
+          <Image
+            src={traceFrame.url}
+            width="100%"
+            style={{ maxHeight: 240, objectFit: 'contain', marginBottom: 12 }}
+          />
+        )}
+        <FrameTrace trace={traceFrame?.trace} />
+      </Drawer>
     </>
   )
 }

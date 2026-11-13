@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -17,7 +18,7 @@ from sqlalchemy import select, update
 
 from .contracts import FrameRef
 from .db import Frame, Task, session_scope
-from .pipeline import judge_frame_multi
+from .pipeline import TraceList, judge_frame_multi
 from .service import AppContext, persist_event, refresh_task
 
 log = logging.getLogger("chem_inspect.worker")
@@ -98,6 +99,12 @@ class FrameWorker:
                     frame_uri=frame.uri,
                     sha256=frame.sha256,
                 )
+                def flush(steps: list[dict]) -> None:
+                    """每完成一步就把链路写回 DB，前端可边跑边看。"""
+                    frame.trace_json = json.dumps(steps, ensure_ascii=False)
+                    s.commit()
+
+                trace: TraceList = TraceList(flush)
                 outcomes = judge_frame_multi(
                     data,
                     frame_ref=ref,
@@ -118,7 +125,9 @@ class FrameWorker:
                         if self.ctx.settings.verify_enabled
                         else None
                     ),
+                    trace_sink=trace,
                 )
+                frame.trace_json = json.dumps(trace, ensure_ascii=False) if trace else None
                 for outcome in outcomes:
                     persist_event(s, outcome.event, frame=frame, rules=self.ctx.rules)
                 errors = [o.error for o in outcomes if not o.ok and o.error]
