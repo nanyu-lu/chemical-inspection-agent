@@ -138,10 +138,10 @@ def detail_panel(
             label = "→ " + text
         elif kind == "yes":
             color = OK
-            label = "√ " + text
+            label = "是 → " + text
         elif kind == "no":
             color = BAD
-            label = "× " + text
+            label = "否 → " + text
         elif kind == "do":
             color = "#85B7EB"
             label = "· " + text
@@ -417,9 +417,9 @@ STEPS: list[tuple] = [
         "当前无复核岗位 → 统一输出「疑似」",
         [
             ("dec", "哪个通道？"),
-            ("yes", "平台：code=200，data=[{value:0/1}]"),
-            ("no", "平台失败：code=500，data=[]（绝不伪造 0）"),
-            ("note", "内部：events[]；前端：看板/复核/导出"),
+            ("do", "平台 → code=200，data=[{value:0/1}]"),
+            ("do", "平台不可判定 → code=500，data=[]（绝不伪造 0）"),
+            ("note", "内部 → events[]；前端 → 看板/复核/导出"),
             ("note", "低置信 present=true → 也返回 500，不报正常"),
             ("warn", "复核接口已备，但当前无岗位运行"),
         ],
@@ -444,7 +444,7 @@ LEGEND = [
     ("待开发 · P2", PHASE_COLOR["P2"]),
     ("项目组负责", PHASE_COLOR["项目组"]),
 ]
-PANEL_LEGEND = [("◆ 判断点", HUMAN), ("√ 通过", OK), ("× 不通过", BAD), ("! 需人工", HUMAN)]
+PANEL_LEGEND = [("◆ 判断点（是/否分支）", HUMAN), ("· 执行步骤", "#85B7EB"), ("! 需人工", HUMAN)]
 
 
 def main() -> int:
