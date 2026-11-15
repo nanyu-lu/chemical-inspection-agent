@@ -1,6 +1,6 @@
 """数据层（SQLAlchemy 2.0 + SQLite）。
 
-表结构与 `docs/MVP开发计划.md` 一致：tasks / frames / events / reviews / llm_usage
+表结构与 `docs/05-历史归档/MVP开发计划.md` 一致：tasks / frames / events / reviews / llm_usage
 
 约定：
 - 只用 SQLAlchemy 通用类型，不写 SQLite 方言，便于后期换 PostgreSQL。

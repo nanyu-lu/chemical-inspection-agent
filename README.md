@@ -8,13 +8,13 @@
 
 | 阶段 | 状态 |
 |---|---|
-| D1 工程骨架 / 契约 / 千炼探针 | ✅ 完成（`docs/千炼探针报告.md`） |
+| D1 工程骨架 / 契约 / 千炼探针 | ✅ 完成（`docs/03-评测与数据/千炼探针报告.md`） |
 | D2 隐患标准表 / 规则表 / 建表 | 🟡 骨架已建，判据与条款待专家确认 |
 | D3 数据集 | 🟢 **已有 377 张 / 5 类真实图**；缺"无隐患正常图" |
 | D4 后端骨架（API + 任务队列） | ✅ 完成 |
 | D5 判定流水线（预处理→VL→规则→证据裁剪） | ✅ 完成 |
 | D6 测试与降级 | ✅ 28 项单测 + 11 项冒烟 |
-| D7 评估脚本 | ✅ 初版（`scripts/eval_maas.py`） |
+| D7 评估脚本 | ✅ 初版（`scripts/eval/eval_maas.py`） |
 | D8 前端（上传/任务/看板/统计） | ✅ 完成（React+Vite+TS+AntD） |
 | D9 复核/导出/统计 | ✅ 前后端打通 |
 | D10 调优 + 专家评审包 | 未开始（待判定标准原文） |
@@ -29,7 +29,7 @@
 | HZ-04 消防通道堵塞 | 2/5 40% | "部分占用"判不出 + 跨类误报 |
 | HZ-02 人员超员聚集 | 未纳入 | `in_mvp=false`，未进提示词 |
 
-平均时延 9.1s、输入 1392 tokens。完整报告见 `docs/测试报告.md`。
+平均时延 9.1s、输入 1392 tokens。完整报告见 `docs/03-评测与数据/测试报告.md`。
 
 
 ### D1 实测结论（2026-11-06）
@@ -56,18 +56,18 @@ uv sync --dev
 cp .env.example .env && open .env   # 填 MAAS_API_KEY
 
 # 3. 一键启动（后端 + 前端）
-./scripts/dev_all.sh
+./scripts/dev/dev_all.sh
 #    前端 http://127.0.0.1:5173     后端 http://127.0.0.1:8000/docs
-#    只起后端：./scripts/dev.sh
+#    只起后端：./scripts/dev/dev.sh
 
 # 4. 另开一个终端：冒烟测试（建任务→上传→判定→证据→复核→统计→导出）
-uv run python scripts/smoke_api.py --base http://127.0.0.1:8000 \
-  --image '云文档/化工巡检项目文档/yolo调研/模型训练资料/模型训练图片/05_应急出口堵塞/05_0001.jpg'
+uv run python scripts/eval/smoke_api.py --base http://127.0.0.1:8000 \
+  --image 'assets/业主文档/化工巡检项目文档/yolo调研/模型训练资料/模型训练图片/05_应急出口堵塞/05_0001.jpg'
 
 # 5. 其他
 uv run pytest                        # 28 项单测（契约/规则/流水线/端到端）
-uv run python scripts/probe_maas.py  # 千炼接口探针
-uv run python scripts/eval_maas.py --per-class 5   # 真实图小样本评估
+uv run python scripts/eval/probe_maas.py  # 千炼接口探针
+uv run python scripts/eval/eval_maas.py --per-class 5   # 真实图小样本评估
 ```
 
 ### 前端页面（React 18 + Vite + TS + AntD 5）
@@ -103,7 +103,7 @@ uv run python scripts/eval_maas.py --per-class 5   # 真实图小样本评估
 - 配置：`config/pilot_check_items.yaml`、`config/baseline_criteria.yaml`
 - 一帧最多 9 个子项调用，每个子项独立一条事件；`/api/v1/tasks/{id}` 的 frame 新增 `events` 数组
 - 事件新增 `check_item_code` / `sub_item_code` / `check_item_name` / `detection_mode`
-- 详细说明：`docs/试点接入-45项-CI06-CI11.md`
+- 详细说明：`docs/04-对接与交付/试点接入-45项-CI06-CI11.md`
 - 当前只接入 2/45 项；其余 43 项仍 `enabled: false`
 
 
@@ -115,7 +115,7 @@ config/
   hazard_taxonomy.yaml   隐患类别 + 判定标准 + 视觉可判性（MVP 范围依据）
   hazard_rules.yaml      阈值 / 等级映射 / 处置建议 / 去重
   points.yaml            点位（库位）清单与应有设施 —— prompt 上下文来源
-src/chem_inspect/
+src/chem_inspect/           后端源码
   contracts/models.py    跨阶段不变量：InspectionFrame / HazardEvent / ReviewAction
   settings.py            配置（.env）
   llm/                   Port + 千炼适配(Qianfan/Maas) + Mock
@@ -123,30 +123,54 @@ src/chem_inspect/
   rules.py               阈值三分支、等级/条款映射
   imaging.py             EXIF / 压缩 / 证据裁剪
   storage.py             本地 BlobStore（后期可换 MinIO）
-  pipeline.py            纯函数 judge_frame()
+  pipeline.py            单帧判定：预筛 → 逐子项 → 复核 → 仲裁
   worker.py              DB 任务表 worker
   service.py             持久化 / 去重 / 统计 / 导出
   db.py                  tasks / frames / events / reviews / llm_usage
-  api/app.py             11 个 REST 接口 + 静态文件
-web/                     前端（React 18 + Vite + TS + AntD 5）
-  src/pages/             Upload / Tasks / TaskDetail / Board / Stats
-scripts/
-  probe_maas.py          千炼接口探针
-  eval_maas.py           真实图评估（逐类检出率）
-  smoke_api.py           11 项接口冒烟
-  dev.sh / dev_all.sh    只起后端 / 前后端一起
-tests/                   契约 / 规则 / 流水线 / 端到端（28 项）
-docs/                    MVP开发计划、千炼探针报告、测试报告
-  运行流程图.png          当前实现（深色线路图）
-  最终版流程图.png        已实现（实线） + 待开发 14 项（虚线，标 P0/P1/P2）
+  api/app.py             REST 接口 + 静态文件
+
+web/                       前端源码（React 18 + Vite + TS + AntD 5）
+  src/pages/             对话式主界面 ChatPage + 任务/看板/统计
+
+config/                    判定配置：检查项、判据、分类、阈值、模型
+tests/                     单元 / 契约 / 端到端
+packaging/                 PyInstaller spec、DMG、Inno Setup
+
+docs/                      【用途】我方产出的文档
+  01-方案与架构/           技术方案、流程图、单图线路图
+  02-进度与计划/           开发进度、后续方向、会话续接、执行记录
+  03-评测与数据/           测试报告、探针报告、基线、覆盖表、对照实验
+  04-对接与交付/           融合接口、玄创对接、试点接入
+  05-历史归档/             MVP 计划、AI 操作流程、旧操作手册
+  06-外部资料/             【来源】业主/第三方给的协议、正文、截图
+  images/                  文档用图（各流程图 png）
+
+scripts/                   【用途】一次性脚本，按用途分目录
+  data/                    采集 / 清洗 / 建数据集 / 目录与覆盖表
+  eval/                    探针 / 基线 / 评测 / 冒烟
+  diagram/                 流程图生成
+  release/                 发行打包、自检、校验和
+  dev/                     本地开发启动、初始化
+
+assets/                    【来源】外部提供或试拍素材
+  业主文档/                业主云文档（体积大，不入库）
+  样本图-旧4类/            旧 HZ-01~06 试拍图，演示与基线用
+
+deliverables/              【用途】对外交付产物（按日期）
+  2026-11-08-45项数据/     45 项数据交付包 + 同名 zip
+
+secrets/                   API Key 等明文凭据（永不入库）
+
+data/  logs/               运行时数据与日志（不入库）
+install.* start.* stop.* healthcheck.sh   发行入口脚本（release 包根目录需要）
 ```
 
 
 ## 打包交付（Mac + Windows 同一个包）
 
 ```bash
-./scripts/build_release.sh          # 版本号取自 pyproject.toml
-./scripts/build_release.sh 0.1.1    # 或指定版本
+./scripts/release/build_release.sh          # 版本号取自 pyproject.toml
+./scripts/release/build_release.sh 0.1.1    # 或指定版本
 ```
 
 产物：`dist/chem-inspect-v<版本>-mvp.tar.gz`（macOS，保留可执行位）、`.zip`（Windows 资源管理器直接解压）、`SHA256SUMS`
@@ -211,7 +235,7 @@ choco install innosetup -y
 
 ## 安全提示
 
-- `千炼api/*.csv` 内含**明文 API Key**，已加入 `.gitignore`；建议在使用后**重置该 Key**（控制台重新生成）。
+- `secrets/*.csv` 内含**明文 API Key**，已加入 `.gitignore`；建议在使用后**重置该 Key**（控制台重新生成）。
 - 现场图片出公网前请确认企业数据安全要求；MVP 支持「只上传裁剪区域」的配置项（后续实现）。
 
 ## 待补材料（阻塞项）

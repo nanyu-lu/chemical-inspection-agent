@@ -48,10 +48,10 @@ vision_candidates:
   - qwen3.5-ocr
   - vanchin/deepseek-ocr
 
-# 探针结果（2026-11-06 实测，脚本 scripts/probe_maas.py 可复现）
+# 探针结果（2026-11-06 实测，脚本 scripts/eval/probe_maas.py 可复现）
 probe:
   ran_at: "2026-11-06T10:04:00+08:00"
-  report: docs/千炼探针报告.md
+  report: docs/03-评测与数据/千炼探针报告.md
   models_total: 183
   vision_models_total: 17
   base64_image_supported: true        # data:image/jpeg;base64 内联可用
@@ -76,7 +76,7 @@ known_issues:
     detail: 合成图上模型对"有人无安全帽/出口堵塞"直接给 1.0，不能作为唯一阈值依据。
     fix: 阈值三分支仍需保留，但所有事件默认 need_manual_review=true；后续用真实数据做分桶校准。
 
-# 首轮真实数据评估（25 张，2026-11-06，详见 docs/测试报告.md）
+# 首轮真实数据评估（25 张，2026-11-06，详见 docs/03-评测与数据/测试报告.md）
 baseline:
   hz01_no_helmet: {hit: 2, n: 5, note: 远景/侧脸/小目标漏检，需 YOLO 裁剪放大后复判}
   hz04_channel_blocked: {hit: 2, n: 5, note: 部分占用判不出；与 05/06 跨类误报}

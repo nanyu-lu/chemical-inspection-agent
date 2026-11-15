@@ -1,6 +1,6 @@
 version: 0.1.0
 updated_at: '2026-11-08'
-source: 云文档/化工巡检项目文档/巡检Agent开发训练/巡检典型问题清单.xlsx
+source: assets/业主文档/化工巡检项目文档/巡检Agent开发训练/巡检典型问题清单.xlsx
 note: 578 条子项判据目录，原文照录（清单存在错别字，未改写）。criteria 尚未经专家确认，故 criteria_confirmed=false、enabled=false；启用前需补判据边界（什么情况不算）与
   neg_anchor。
 known_mismatches:

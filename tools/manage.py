@@ -221,7 +221,7 @@ def cmd_install(args: argparse.Namespace) -> int:
                 write_api_key(entered)
 
     info("运行自检…")
-    subprocess.call(uv + ["run", "python", "scripts/preflight.py"], cwd=ROOT)
+    subprocess.call(uv + ["run", "python", "scripts/release/preflight.py"], cwd=ROOT)
 
     print()
     info("安装完成，下一步启动服务：")

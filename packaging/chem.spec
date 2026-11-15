@@ -26,7 +26,7 @@ for extra in ("交付说明.md",):
     candidate = PROJECT / extra
     if candidate.exists():
         datas.append((str(candidate), "."))
-test_images = PROJECT / "测试图片"
+test_images = PROJECT / "assets" / "样本图-旧4类"
 if test_images.exists():
     datas.append((str(test_images), "测试图片"))
 
