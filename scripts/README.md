@@ -26,6 +26,7 @@
 | `make_red_masked.py` | 去红圈/去标注对照图 |
 | `make_web_contact_sheet.py` | 网图九宫格预览 |
 | `make_test_images.py` | 抽一批图到 `assets/样本图-旧4类/` 供演示拖拽 |
+| `extract_docx_images.py` | 从业主 docx 训练文档抽内嵌图，生成 `index.csv` + 缩略图对照表（含归类候选） |
 
 ## eval/ —— 探针与评测
 
