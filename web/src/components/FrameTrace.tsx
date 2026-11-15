@@ -207,7 +207,7 @@ function StepBody({ step }: { step: TraceStep }) {
             token {String(num(step.prompt_tokens) ?? 0)}/{String(num(step.completion_tokens) ?? 0)}
           </Tag>
           <Tag color={isHazard ? 'red' : 'default'}>{isHazard ? '判隐患' : '未判隐患'}</Tag>
-          <Tag>置信 {((num(decision.confidence) ?? 0) * 100).toFixed(0)}%</Tag>
+          <Tag>模型自评 {((num(decision.confidence) ?? 0) * 100).toFixed(0)}%</Tag>
           {decision.need_review ? <Tag color="warning">需人工</Tag> : null}
         </Space>
         <div style={{ marginTop: 6, fontSize: 12 }}>
@@ -245,7 +245,7 @@ function StepBody({ step }: { step: TraceStep }) {
         <Tag color={available ? (ok ? 'success' : 'error') : 'warning'}>
           {available ? (ok ? '复核通过' : '复核不通过') : '复核不可用'}
         </Tag>
-        <Tag>置信 {((num(step.confidence) ?? 0) * 100).toFixed(0)}%</Tag>
+        <Tag>复核把握 {((num(step.confidence) ?? 0) * 100).toFixed(0)}%</Tag>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {str(step.reason)}
         </Typography.Text>

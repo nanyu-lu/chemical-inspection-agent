@@ -148,7 +148,9 @@ export default function TaskDetailPage() {
                           <Space size={4} wrap>
                             <Tag color="geekblue">{event.check_item_name ?? event.hazard_type}</Tag>
                             <Tag color="orange">{event.level ?? '未定级'}</Tag>
-                            <Tag>置信度 {(event.confidence * 100).toFixed(0)}%</Tag>
+                            <Tag color="red">
+                              隐患置信 {(event.confidence * 100).toFixed(0)}%（模型自评）
+                            </Tag>
                             {event.sop_pending && <Tag color="warning">判据待确认</Tag>}
                           </Space>
                           <Typography.Paragraph

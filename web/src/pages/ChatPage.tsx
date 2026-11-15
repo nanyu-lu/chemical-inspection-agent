@@ -56,15 +56,34 @@ function ChatUserBubble({ frame }: { frame: TaskFrame }) {
 }
 
 function EventCard({ event }: { event: HazardEvent }) {
+  const reason = event.reason ?? ''
+  // 置信度是模型自评，不等于概率：只在「疑似隐患」上显示，且标明来源；
+  // 复核否决 / 重复并入的条目不显示百分比，避免把「复核把握 0.85」误读成「隐患 85%」。
+  const rejected = !event.is_hazard && reason.startsWith('[二次确认未通过]')
+  const merged = !event.is_hazard && reason.startsWith('[重复判定')
+  const undecidable = !event.is_hazard && reason.startsWith('[不可判定]')
+  const label = event.is_hazard
+    ? '疑似隐患'
+    : rejected
+      ? '复核未通过'
+      : merged
+        ? '重复·已并入'
+        : undecidable
+          ? '不可判定'
+          : '未见异常'
+  const color = event.is_hazard ? 'red' : rejected ? 'orange' : merged ? 'default' : 'green'
+
   return (
     <div className={`verdict-card ${event.is_hazard ? 'verdict-hazard' : 'verdict-normal'}`}>
       <Space size={6} wrap>
-        <Tag color={event.is_hazard ? 'red' : 'green'}>
-          {event.is_hazard ? '疑似隐患' : '未见异常'}
-        </Tag>
+        <Tag color={color}>{label}</Tag>
         <Tag color="geekblue">{event.check_item_name ?? event.hazard_type ?? '—'}</Tag>
         {event.level && <Tag color="orange">{event.level}</Tag>}
-        <Tag>置信 {(event.confidence * 100).toFixed(0)}%</Tag>
+        {event.is_hazard ? (
+          <Tag color="red">隐患置信 {(event.confidence * 100).toFixed(0)}%（模型自评）</Tag>
+        ) : merged || rejected ? null : (
+          <Tag>正常把握 {(event.confidence * 100).toFixed(0)}%</Tag>
+        )}
         {event.sop_pending && <Tag color="warning">判据待确认</Tag>}
         {event.degraded && <Tag color="error">降级</Tag>}
         {event.need_manual_review && <Tag color="purple">需人工</Tag>}
@@ -87,12 +106,19 @@ function EventCard({ event }: { event: HazardEvent }) {
 function ChatAiBubble({ frame, onOpenTrace }: { frame: TaskFrame; onOpenTrace: () => void }) {
   const events = frame.events ?? (frame.event ? [frame.event] : [])
   const hazards = events.filter((e) => e.is_hazard)
+  const others = events.filter((e) => !e.is_hazard)
+  const rejectedCount = others.filter((e) =>
+    (e.reason ?? '').startsWith('[二次确认未通过]'),
+  ).length
   const running = frame.status === 'pending' || frame.status === 'running'
   const steps = frame.trace ?? []
   const stepNames: Record<string, string> = {
     preprocess: '预处理',
     quality_gate: '质量门禁',
+    prescreen: '适用性预筛',
+    prescreen_skip: '预筛跳过',
     dispatch: '判定调度',
+    arbitrate: '重复判定仲裁',
     roi: 'ROI 裁剪',
     judge: '模型判定',
     verify: '二次确认',
@@ -140,9 +166,34 @@ function ChatAiBubble({ frame, onOpenTrace }: { frame: TaskFrame; onOpenTrace: (
 
         {events.length > 0 ? (
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
-            {events.map((e) => (
+            {hazards.map((e) => (
               <EventCard key={e.event_id} event={e} />
             ))}
+            {hazards.length === 0 && !running && (
+              <Typography.Text strong style={{ fontSize: 13 }}>
+                本帧未发现隐患
+                {rejectedCount > 0 && `（${rejectedCount} 项复核未通过，已转人工）`}
+              </Typography.Text>
+            )}
+            {others.length > 0 && (
+              <Collapse
+                size="small"
+                ghost
+                items={[
+                  {
+                    key: 'others',
+                    label: `其余 ${others.length} 项（未见异常 / 复核未通过 / 不可判定）`,
+                    children: (
+                      <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                        {others.map((e) => (
+                          <EventCard key={e.event_id} event={e} />
+                        ))}
+                      </Space>
+                    ),
+                  },
+                ]}
+              />
+            )}
           </Space>
         ) : (
           !running && (

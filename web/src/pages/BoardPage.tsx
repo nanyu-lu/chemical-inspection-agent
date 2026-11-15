@@ -153,10 +153,11 @@ export default function BoardPage() {
       ),
     },
     {
-      title: '置信度',
+      title: '隐患置信度',
       dataIndex: 'confidence',
-      width: 90,
-      render: (v: number) => `${(v * 100).toFixed(0)}%`,
+      width: 110,
+      render: (v: number, row) =>
+        row.is_hazard ? `${(v * 100).toFixed(0)}%（模型自评）` : '—',
     },
     {
       title: '判定理由',
@@ -318,9 +319,8 @@ export default function BoardPage() {
                 {detail.check_item_name ?? `${detail.hazard_type ?? '—'} ${nameOf(detail.hazard_type)}`}
               </Descriptions.Item>
               <Descriptions.Item label="等级">{detail.level ?? '未定级'}</Descriptions.Item>
-              <Descriptions.Item label="置信度">
-                {(detail.confidence * 100).toFixed(0)}%
-              </Descriptions.Item>
+              <Descriptions.Item label="隐患置信度">
+                {(detail.confidence * 100).toFixed(0)}%（模型自评）</Descriptions.Item>
               <Descriptions.Item label="判定理由">{detail.reason}</Descriptions.Item>
               <Descriptions.Item label="依据条款">
                 {detail.sop_ref ?? '待专家确认'}
