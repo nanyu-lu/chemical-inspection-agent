@@ -160,16 +160,38 @@ docs/                    MVP开发计划、千炼探针报告、测试报告
 
 ## 桌面版打包（DMG / EXE，评委双击即用）
 
-```bash
-# 1) 本地打 macOS 包（需要 pyinstaller，已在 build 组）
-uv sync --group build
-uv run pyinstaller packaging/chem.spec --noconfirm --distpath build/dist --workpath build/work
-bash packaging/make_dmg.sh                 # → dist/chem-inspect-v0.1.0-arm64.dmg
+**macOS：一条命令，本地只留一份**
 
-# 2) Windows 安装包（必须在 Windows 上）
+```bash
+bash packaging/install_app.sh          # 版本号取自 pyproject.toml
+bash packaging/install_app.sh 0.2.1    # 或指定版本
+```
+
+脚本做四件事，跑完仓库里**不残留 build/ dist/**：
+
+| 步骤 | 动作 |
+|---|---|
+| 1 | `pyinstaller packaging/chem.spec` → `build/dist/化工巡检.app`（临时） |
+| 2 | `packaging/make_dmg.sh` → `~/Applications/化工巡检-v<版本>-<arch>.dmg` |
+| 3 | 退掉老进程 → `mv` 覆盖 `~/Applications/化工巡检.app`（**mv 不 cp**，避免两份） |
+| 4 | `rm -rf build dist` |
+
+最终固定只有两份产物，都在 `~/Applications`：
+
+```text
+~/Applications/化工巡检.app                     ← 唯一可运行副本
+~/Applications/化工巡检-v0.2.0-arm64.dmg         ← 唯一安装包
+```
+
+> 约定：不在桌面/文稿放第二份 App 或 dmg，也不长期保留 `build/`、`dist/`。
+> 需要单独打 dmg 时可只跑 `bash packaging/make_dmg.sh`（前置：`build/dist/化工巡检.app` 已存在）。
+
+**Windows 安装包（必须在 Windows 上）**
+
+```bash
 uv run pyinstaller packaging/chem.spec --noconfirm --distpath build\dist --workpath build\work
 choco install innosetup -y
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\setup.iss   # → dist\chem-inspect-Setup-0.1.0.exe
+"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\setup.iss   # → 化工巡检-Setup-<版本>.exe
 ```
 
 **CI**：`.github/workflows/desktop.yml` —— 只在打 tag 时触发，三平台并行（macOS arm64 / macOS x86_64 / Windows），每个平台都会先跑一次「冻结包启动自检」再出包，最后汇总到 GitHub Release。
