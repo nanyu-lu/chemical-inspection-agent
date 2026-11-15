@@ -1,5 +1,5 @@
 version: 0.1.0
-updated_at: '2026-11-08'
+updated_at: '2026-11-15'
 source: assets/业主文档/化工巡检项目文档/巡检Agent开发训练/巡检典型问题清单.xlsx
 note: 578 条子项判据目录，原文照录（清单存在错别字，未改写）。criteria 尚未经专家确认，故 criteria_confirmed=false、enabled=false；启用前需补判据边界（什么情况不算）与
   neg_anchor。
@@ -17,7 +17,7 @@ known_mismatches:
   dataset_item: CI-05
   detail: 第一批图片有 5.9/5.10，但清单呼吸阀只到 5.8，缺对应判据文本
 item_count: 45
-sub_item_count: 578
+sub_item_count: 586
 items:
 - code: CI-01
   name: 安全阀
@@ -28,6 +28,20 @@ items:
     required_context: 近景，目标主体占画面 1/3 以上，清晰对焦
     enabled: false
     criteria_confirmed: false
+  - code: '1.3'
+    name: 安全阀阀体腐蚀明显
+    criteria: 安全阀阀体出现明显锈蚀、腐蚀减薄或漆皮起泡脱落。
+    required_context: 近景，阀体占画面 1/3 以上，能看清表面状态
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
+  - code: '1.4'
+    name: 安全阀进或出口排放管线上设置了闸阀，且闸阀阀杆垂直安装，一旦阀杆与闸板连接失效造成闸板脱落，下部的闸板会在重力的作用下直接回落到阀座上使得安全阀进出口介质泄放通道被完全封闭
+    criteria: 安全阀进出口排放管线上装有闸阀，且阀杆垂直安装（存在闸板脱落后回落封堵泄放通道的风险）。
+    required_context: 中近景，能看到安全阀本体与进出口管线上的阀门
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
 - code: CI-02
   name: 爆破片
   sub_items:
@@ -574,6 +588,13 @@ items:
     required_context: 近景，目标主体占画面 1/3 以上，清晰对焦
     enabled: false
     criteria_confirmed: false
+  - code: '7.15'
+    name: 穿楼层（穿墙）管道未设套管或孔洞未封堵
+    criteria: 管道穿越楼板或墙体处，未设置套管，或孔洞四周未用不燃材料封堵密实。
+    required_context: 中近景，能同时看到管道与穿墙/穿楼层孔洞
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
 - code: CI-08
   name: 管道支承件
   sub_items:
@@ -1444,6 +1465,13 @@ items:
     required_context: 视频或连续多帧，覆盖完整作业过程
     enabled: false
     criteria_confirmed: false
+  - code: '19.10'
+    name: 现场软管使用未在软管接头处有效固定或仅以铁丝缠绕绑扎
+    criteria: 装卸软管与管道/设备连接处未使用卡箍、快速接头等有效固定，仅用铁丝缠绕绑扎。
+    required_context: 近景，接头部位清晰可辨
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
 - code: CI-20
   name: 化学品存储
   sub_items:
@@ -1453,6 +1481,20 @@ items:
     required_context: 单帧整图可判，目标完整入画
     enabled: false
     criteria_confirmed: false
+  - code: '20.2'
+    name: 盛有液体的IBC吨桶底阀未加装封堵盖
+    criteria: 盛装液体的 IBC 吨桶底部排液阀口未安装封堵盖。
+    required_context: 近景，吨桶底阀完整入画
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
+  - code: '20.3'
+    name: 盛有液体的IBC吨桶底阀处渗漏
+    criteria: IBC 吨桶底阀及接口处有液体渗漏、滴漏或明显流挂、积液痕迹。
+    required_context: 近景，底阀及地面可见
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
 - code: CI-21
   name: 视镜
   sub_items:
@@ -2248,6 +2290,13 @@ items:
     required_context: 单帧整图可判，目标完整入画
     enabled: false
     criteria_confirmed: false
+  - code: '29.11'
+    name: 立式电机风罩上方无防止垂直坠落异物的防护罩
+    criteria: 立式安装电机的风扇罩正上方未设置防止高处坠物砸入的防护罩。
+    required_context: 中近景，能看清电机顶部与上方空间
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
 - code: CI-30
   name: 化学品存放
   sub_items:
@@ -2416,6 +2465,13 @@ items:
     required_context: 视频或连续多帧，覆盖完整作业过程
     enabled: false
     criteria_confirmed: false
+  - code: '33.19'
+    name: 人员使用简易自制吊篮在高处作业
+    criteria: 高处作业人员站在自制、简易拼接的吊篮/吊笼内作业，非正规吊篮。
+    required_context: 中景，人员与吊篮整体入画
+    enabled: false
+    criteria_confirmed: false
+    source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
 - code: CI-34
   name: 吊装作业
   sub_items:
