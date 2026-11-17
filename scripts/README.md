@@ -48,6 +48,7 @@
 | `make_final_diagram.py` | `docs/images/最终版流程图.png` |
 | `make_agent_final_diagram.py` | `docs/images/隐患识别Agent-最终流程图.png` |
 | `make_current_flow_diagram.py` | `docs/images/当前单图运行流程图.png` |
+| `make_progress_diagram.py` | `docs/images/进度与未完成-2026-11-15.png`（进度+未完成节点图） |
 
 ## release/ —— 发行与自检
 
