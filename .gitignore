@@ -34,3 +34,6 @@ web/dist/
 
 # --- 交付产物（体积大，本地保留；README 入库）---
 deliverables/2026-*
+
+# 用户目录下的密钥文件
+config.json
