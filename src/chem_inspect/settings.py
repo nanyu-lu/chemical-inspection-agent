@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,6 +16,9 @@ DEFAULT_BASE_URL = (
     "https://ws-8cl1ej8elduuovea.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
 )
 
+# opencode-go 订阅网关要求固定会话头；进程内复用一个即可
+_OPENCODE_SESSION = uuid.uuid4().hex
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -24,9 +28,18 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    # 千炼（MaaS）网关
+    # 千炼（MaaS）网关 / opencode-go 订阅网关（OpenAI 兼容）
     maas_api_key: str = ""
     maas_base_url: str = DEFAULT_BASE_URL
+    # maas = 千炼原生；opencode = opencode-go（需额外请求头，见 llm_extra_headers）
+    llm_provider: str = "maas"
+
+    # opencode-go 订阅网关（与千炼变量分开，避免环境变量串味）
+    opencode_api_key: str = ""
+    opencode_base_url: str = "https://opencode.ai/zen/go/v1"
+    opencode_vision_model: str = ""
+    opencode_verify_model: str = ""
+    opencode_ocr_model: str = ""
 
     # 模型（详见 config/models.yaml）
     maas_vision_model: str = "qwen3-vl-plus"
@@ -87,9 +100,60 @@ class Settings(BaseSettings):
             if key:
                 self.maas_api_key = key
 
+        # Explicit desktop preferences override defaults and environment on restart.
+        import json
+        path = self.data_dir / "api-settings.json"
+        if path.exists():
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            allowed = {"maas_api_key", "maas_base_url", "maas_vision_model",
+                       "maas_ocr_model", "verify_model", "verify_enabled"}
+            for name in allowed & saved.keys():
+                setattr(self, name, saved[name])
+
     @property
     def has_key(self) -> bool:
-        return bool(self.maas_api_key.strip())
+        return bool(self.active_key.strip())
+
+    @property
+    def use_opencode(self) -> bool:
+        return self.llm_provider.strip().lower() == "opencode"
+
+    @property
+    def active_key(self) -> str:
+        return (self.opencode_api_key if self.use_opencode else self.maas_api_key).strip()
+
+    @property
+    def active_base_url(self) -> str:
+        return (self.opencode_base_url if self.use_opencode else self.maas_base_url).strip()
+
+    @property
+    def active_vision_model(self) -> str:
+        if self.use_opencode and self.opencode_vision_model.strip():
+            return self.opencode_vision_model.strip()
+        return self.maas_vision_model
+
+    @property
+    def active_verify_model(self) -> str:
+        if self.use_opencode and self.opencode_verify_model.strip():
+            return self.opencode_verify_model.strip()
+        return self.verify_model
+
+    @property
+    def active_ocr_model(self) -> str:
+        if self.use_opencode and self.opencode_ocr_model.strip():
+            return self.opencode_ocr_model.strip()
+        return self.maas_ocr_model
+
+    @property
+    def llm_extra_headers(self) -> dict[str, str]:
+        """opencode-go 网关要求 UA + 会话头，否则 Cloudflare 403 / 400。"""
+        if self.llm_provider.strip().lower() != "opencode":
+            return {}
+        return {
+            "User-Agent": "opencode/0.15.0",
+            "x-opencode-session": _OPENCODE_SESSION,
+            "HTTP-Referer": "http://127.0.0.1:8000",
+        }
 
     @property
     def masked_key(self) -> str:

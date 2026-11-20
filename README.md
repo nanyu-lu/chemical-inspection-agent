@@ -169,6 +169,29 @@ install.* start.* stop.* healthcheck.sh   发行入口脚本（release 包根目
 ```
 
 
+## 网关切换：千炼 ｜ opencode-go
+
+两个网关都是 OpenAI 兼容接口，切一行 `LLM_PROVIDER` 即可，代码不用改。
+
+```bash
+# .env
+LLM_PROVIDER=opencode              # maas（默认，千炼）| opencode（opencode-go 订阅）
+
+# opencode-go（注意 base 必须带 /zen/go/v1）
+OPENCODE_API_KEY=oc_sk_xxx
+OPENCODE_BASE_URL=https://opencode.ai/zen/go/v1
+OPENCODE_VISION_MODEL=qwen3.8-flash
+OPENCODE_VERIFY_MODEL=qwen3.8-max
+OPENCODE_OCR_MODEL=qwen3.8-flash
+```
+
+两条 opencode 专属注意点（已在客户端内置，不必手工加）：
+
+- 必须带 `User-Agent: opencode/0.15.0`，否则 Cloudflare 返回 `403 error code: 1010`；
+- 必须带 `x-opencode-session`，否则网关返回 `400 MissingSessionID`。
+
+`config/pilot_check_items.yaml` 与判据不变，换的只是底层模型。
+
 ## 打包交付（Mac + Windows 同一个包）
 
 ```bash
@@ -250,3 +273,17 @@ choco install innosetup -y
 | 3 | **现场样图 3 张**（探针）+ 150~300 张（评估） | 效果验证 | 陈存银 |
 | 4 | 隐患台账 / 隐患单样表 | CSV 导出字段对齐 | 项目组 |
 | 5 | 表计量程与正常范围 | 读表模块判超限 | 陈存银 |
+
+## 在界面中替换 API 和模型
+
+左侧「设置」可填写 OpenAI 兼容 API 基础地址、API Key、默认巡检模型、OCR 模型和复核模型，并可关闭裁剪复核。密钥留空会保留已保存值。保存后新启动的处理使用新连接，配置保存在数据目录的 `api-settings.json`（仅本机用户可读），重启后继续生效；界面配置优先于环境变量。
+
+「测试 API 连接」使用表单中的配置发送一张内置色块图，验证默认巡检模型能否接收图片并返回回复；测试不保存配置，不上传巡检照片，也不验证 OCR、复核模型或完整业务效果。
+
+对话输入框右下方可直接输入或选择模型名称。提交图片时会固定这次的模型，写入帧记录；切换输入框的模型不改变已提交帧。运行中的识别持有独立连接快照，不会在半途混用新配置。
+
+### 管理员诊断
+
+普通用户可在对话巡检和巡检任务中查看巡检状态及最终结论。部署人员可在运行后端的操作系统账号下，用项目虚拟环境执行 `python -m chem_inspect.api.diagnostics`，为实际运行的数据目录设置诊断密码。密码以哈希形式保存在该数据目录的 `diagnostics-password` 中。重启应用后，在「设置 → 管理员诊断」解锁，即可在每帧结果旁自动查看完整记录，运行时逐条更新。每次解锁有效期为 30 分钟，也可以在设置中主动锁定。数据目录及服务端文件的访问由部署主机的操作系统权限控制。
+
+本机桌面版可在「设置 → 管理员诊断 → 设置管理员密码」首次配置，即时生效。请由部署人员在交付前完成初始化。macOS 桌面版也可用 `CHEM_INSPECT_HOME="$HOME/Library/Application Support/ChemInspect" .venv/bin/python -m chem_inspect.api.diagnostics` 配置。

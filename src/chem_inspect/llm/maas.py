@@ -15,10 +15,17 @@ import base64
 import json
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
 from .base import LLMResult
+
+
+def chat_provider_options(base_url: str) -> dict[str, Any]:
+    if urlsplit(base_url).hostname == "api.deepseek.com":
+        return {"thinking": {"type": "disabled"}}
+    return {}
 
 
 class MaasError(RuntimeError):
@@ -43,6 +50,7 @@ class MaasClient:
         timeout_s: int = 90,
         max_retries: int = 2,
         retry_delays: tuple[float, ...] = (1.0, 4.0),
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         if not api_key:
             raise ValueError("MaasClient 需要 api_key")
@@ -51,6 +59,7 @@ class MaasClient:
         self._timeout = timeout_s
         self._max_retries = max(0, max_retries)
         self._retry_delays = retry_delays
+        self._extra_headers = dict(extra_headers or {})
 
     # ------------------------------------------------------------------ 基础
 
@@ -59,10 +68,12 @@ class MaasClient:
         return self._base
 
     def _headers(self) -> dict[str, str]:
-        return {
+        headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
+        headers.update(self._extra_headers)
+        return headers
 
     def list_models(self) -> list[str]:
         try:
@@ -112,7 +123,7 @@ class MaasClient:
     # ------------------------------------------------------------------ 对话
 
     def _chat(self, payload: dict[str, Any], *, started: float, json_mode: bool) -> LLMResult:
-        data = self._post("/chat/completions", payload)
+        data = self._post("/chat/completions", {**payload, **chat_provider_options(self._base)})
         latency_ms = int((time.perf_counter() - started) * 1000)
 
         choices = data.get("choices") or []

@@ -16,6 +16,9 @@ import pytest
 @pytest.fixture(autouse=True)
 def isolate_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.delenv("MAAS_API_KEY", raising=False)
+    # 有 .env 时会读到真实网关配置，测试必须钉死为「无 Key + maas 提供商」
+    monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "maas")
     monkeypatch.setenv("CHEM_INSPECT_HOME", str(tmp_path / "home"))
     yield
 

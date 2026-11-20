@@ -13,12 +13,15 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 from sqlalchemy import select, update
 
 from .contracts import FrameRef
 from .db import Frame, Task, session_scope
+from .imaging import load_image, to_jpeg
 from .pipeline import TraceList, judge_frame_multi
+from .roi import map_norm_bbox
 from .service import AppContext, persist_event, refresh_task
 
 log = logging.getLogger("chem_inspect.worker")
@@ -84,14 +87,37 @@ class FrameWorker:
 
     def process_frame(self, frame_id: str) -> None:
         try:
+            ctx = self.ctx.snapshot()
             with session_scope() as s:
                 frame = s.get(Frame, frame_id)
                 if frame is None:
                     return
                 task = s.get(Task, frame.task_id)
                 point_id = task.point_id if task else ""
-                data = self.ctx.store.read_bytes(frame.uri)
-                point = self.ctx.points.get(point_id)
+                data = ctx.store.read_bytes(frame.uri)
+                point = ctx.points.get(point_id)
+                check_items, roi, meter = ctx.check_items, ctx.roi, ctx.meter
+                crop_rect = None
+                if frame.inspection_scope:
+                    scope = json.loads(frame.inspection_scope)
+                    codes = set(scope["codes"])
+                    if codes:
+                        specs = tuple(x for x in check_items.specs if x.sub_code in codes) if check_items else ()
+                        if len(specs) != len(codes):
+                            raise ValueError("指定检查项已不可用")
+                        check_items = replace(check_items, specs=specs, prescreen=False)
+                    if scope["region"]:
+                        photo = load_image(data)
+                        x1, y1, x2, y2 = scope["region"]
+                        crop_rect = (
+                            int(x1 * photo.width), int(y1 * photo.height),
+                            max(int(x1 * photo.width) + 1, round(x2 * photo.width)),
+                            max(int(y1 * photo.height) + 1, round(y2 * photo.height)),
+                        )
+                        data = to_jpeg(photo.crop(crop_rect))
+                        roi = None
+                    meter = None
+
                 ref = FrameRef(
                     task_id=frame.task_id,
                     point_id=point_id,
@@ -109,27 +135,33 @@ class FrameWorker:
                     data,
                     frame_ref=ref,
                     point=point,
-                    client=self.ctx.client,
-                    rules=self.ctx.rules,
-                    taxonomy=self.ctx.taxonomy,
-                    store=self.ctx.store,
-                    model=self.ctx.model,
-                    check_items=self.ctx.check_items,
-                    network_mode=self.ctx.settings.network_mode,
-                    long_side=self.ctx.settings.max_long_side,
-                    quality_gate=self.ctx.settings.quality_gate_enabled,
-                    roi=self.ctx.roi,
-                    meter=self.ctx.meter,
+                    client=ctx.client,
+                    rules=ctx.rules,
+                    taxonomy=ctx.taxonomy,
+                    store=ctx.store,
+                    model=frame.requested_model or ctx.model,
+                    check_items=check_items,
+                    network_mode=ctx.settings.network_mode,
+                    long_side=ctx.settings.max_long_side,
+                    quality_gate=ctx.settings.quality_gate_enabled,
+                    roi=roi,
+                    meter=meter,
                     verify_model=(
-                        self.ctx.settings.verify_model
-                        if self.ctx.settings.verify_enabled
+                        ctx.settings.active_verify_model
+                        if ctx.settings.verify_enabled
                         else None
                     ),
                     trace_sink=trace,
                 )
                 frame.trace_json = json.dumps(trace, ensure_ascii=False) if trace else None
                 for outcome in outcomes:
-                    persist_event(s, outcome.event, frame=frame, rules=self.ctx.rules)
+                    if crop_rect:
+                        for detection in outcome.event.detections:
+                            if detection.bbox and detection.bbox_space == "norm1000":
+                                detection.bbox = map_norm_bbox(
+                                    detection.bbox, crop_rect, (frame.width, frame.height)
+                                )
+                    persist_event(s, outcome.event, frame=frame, rules=ctx.rules)
                 errors = [o.error for o in outcomes if not o.ok and o.error]
                 frame.status = "done" if all(o.ok for o in outcomes) else "failed"
                 frame.error = "; ".join(errors)[:500] or None

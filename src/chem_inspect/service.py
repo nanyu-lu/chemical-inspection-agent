@@ -6,9 +6,10 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from pathlib import Path
+from threading import RLock
 from typing import Any
 
 import yaml
@@ -41,6 +42,11 @@ class AppContext:
     check_items: PilotCheckItems | None = None
     roi: RoiConfig | None = None
     meter: MeterConfig | None = None
+    runtime_lock: Any = field(default_factory=RLock, repr=False)
+
+    def snapshot(self) -> AppContext:
+        with self.runtime_lock:
+            return replace(self, settings=self.settings.model_copy())
 
 
 def load_points(path: Path) -> dict[str, dict[str, Any]]:
@@ -57,10 +63,11 @@ def build_client(settings: Settings) -> LLMClient:
     if settings.network_mode in (NetworkMode.OFFLINE, NetworkMode.AIRGAP):
         return MockClient()
     return MaasClient(
-        api_key=settings.require_key(),
-        base_url=settings.maas_base_url,
+        api_key=settings.active_key,
+        base_url=settings.active_base_url,
         timeout_s=settings.request_timeout_s,
         max_retries=settings.max_retries,
+        extra_headers=settings.llm_extra_headers,
     )
 
 
@@ -205,6 +212,17 @@ def stats(session: Session) -> dict[str, Any]:
     }
 
 
+def public_event_reason(reason: str) -> str:
+    if reason.startswith("AI 服务不可用（"):
+        return "AI 服务不可用，请人工判定"
+    if reason.startswith("读表不可用（"):
+        return "读表不可用，请人工抄录表盘"
+    original, marker, detail = reason.rpartition("；二次确认不可用（")
+    if marker and detail.endswith("），转人工"):
+        return original + "；二次确认不可用，转人工复核"
+    return reason
+
+
 def export_rows(session: Session, limit: int = 5000) -> list[dict[str, Any]]:
     rows = session.execute(
         select(Event).order_by(Event.created_at.desc()).limit(limit)
@@ -221,7 +239,7 @@ def export_rows(session: Session, limit: int = 5000) -> list[dict[str, Any]]:
                 "等级": e.level or "",
                 "置信度": f"{e.confidence:.2f}",
                 "是否隐患": "是" if e.is_hazard else "否",
-                "判定理由": e.reason,
+                "判定理由": public_event_reason(e.reason),
                 "依据条款": e.sop_ref or "待专家确认",
                 "处置建议": e.action or "",
                 "状态": e.status,
@@ -249,6 +267,8 @@ def build_context(settings: Settings) -> AppContext:
         if settings.meter_enabled
         else None
     )
+    if meter:
+        meter = replace(meter, ocr_model=settings.active_ocr_model)
     return AppContext(
         settings=settings,
         store=LocalBlobStore(settings.data_dir / "blobs"),
@@ -256,7 +276,7 @@ def build_context(settings: Settings) -> AppContext:
         taxonomy=load_taxonomy(cfg / "hazard_taxonomy.yaml"),
         points=load_points(cfg / "points.yaml"),
         client=build_client(settings),
-        model=settings.maas_vision_model,
+        model=settings.active_vision_model,
         check_items=check_items,
         roi=roi,
         meter=meter,
