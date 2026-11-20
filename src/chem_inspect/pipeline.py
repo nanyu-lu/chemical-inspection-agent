@@ -472,15 +472,37 @@ def _first_bbox(outcome: JudgeOutcome) -> list[float] | None:
     return None
 
 
+def _bbox_containment(a: list[float], b: list[float]) -> float:
+    """交集占较小框面积的比例（0~1）。用来兜住「大框套小框」。"""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    iw, ih = max(0.0, ix2 - ix1), max(0.0, iy2 - iy1)
+    inter = iw * ih
+    if inter <= 0:
+        return 0.0
+    area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+    area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+    small = min(area_a, area_b)
+    return inter / small if small > 0 else 0.0
+
+
 def arbitrate_outcomes(
-    outcomes: list[JudgeOutcome], *, iou_threshold: float = 0.5
+    outcomes: list[JudgeOutcome],
+    *,
+    iou_threshold: float = 0.5,
+    contain_threshold: float = 0.7,
 ) -> list[JudgeOutcome]:
     """同一处缺陷被多个子项同时判为隐患时，只保留最可信的一条。
 
     背景：每个子项单独提问，模型会倾向"在这张图里找到本项缺陷"，于是同一处锈蚀
     可能同时命中「6.11 法兰螺栓锈蚀」和「6.9 密封面介质痕迹」，甚至错记到大类下。
-    这里用 bbox 重合度做仲裁：重合度 ≥ 阈值视为同一处缺陷，只保留置信最高者，
-    其余降级为「重复判定」并强制人工复核（不静默丢弃，可回溯）。
+
+    判重双判据（任一满足即视为同一处）：
+    - IoU ≥ iou_threshold：两框大小相近、基本重合；
+    - 包含度 ≥ contain_threshold：小框大部分落在对方框内（整片法兰 vs 单颗螺母）。
+    只留置信最高者，其余降级为「重复判定」并强制人工复核（不静默丢弃）。
     """
     hazards = [
         o for o in outcomes if o.ok and o.event.verdict.is_hazard
@@ -493,7 +515,12 @@ def arbitrate_outcomes(
         if box is not None:
             for other in kept:
                 other_box = _first_bbox(other)
-                if other_box is not None and _bbox_iou(box, other_box) >= iou_threshold:
+                if other_box is None:
+                    continue
+                same_spot = _bbox_iou(box, other_box) >= iou_threshold
+                if not same_spot and contain_threshold > 0:
+                    same_spot = _bbox_containment(box, other_box) >= contain_threshold
+                if same_spot:
                     twin = other
                     break
         if twin is None:
@@ -558,6 +585,53 @@ def _prescreen_outcome(
         usage=UsageInfo(latency_ms=0),
     )
     return JudgeOutcome(event=event, raw_text="", ok=True)
+
+
+def _other_outcome(
+    *,
+    desc: str,
+    frame_ref: FrameRef,
+    store: LocalBlobStore,
+    rules: RuleSet,
+    model: str,
+    network_mode: NetworkMode,
+    prompt_version: str,
+    work: Any,
+    work_bytes: bytes,
+) -> JudgeOutcome:
+    """清单外：画面里有明细患，但不属于任何启用大类 → 出一条转人工事件。
+
+    45 项清单外的内容（电缆桥架、消防沙池、气瓶、叉车…）以前会被静默跳过，
+    预筛的 other 通道把它捞回来，宁多一条待复核，也不漏成「正常」。
+    """
+    event_id = new_event_id()
+    evidence = _save_evidence(
+        store, frame_ref, event_id, work, work_bytes, None, rules.crop_min_side_px
+    )
+    verdict = Verdict(
+        is_hazard=False,
+        confidence=0.0,
+        reason=(
+            f"[清单外·待归类] 画面中存在不属于已启用检查项的隐患：{desc}"
+            "（未纳入 45 项判定，请人工确认后补录检查项）"
+        )[:500],
+        evidence_crop_uri=evidence,
+        need_manual_review=True,
+    )
+    event = HazardEvent(
+        event_id=event_id,
+        frame_ref=frame_ref,
+        verdict=verdict,
+        engine=EngineInfo(
+            model_id=model,
+            prompt_version=prompt_version,
+            rule_version=rules.version,
+            degraded=False,
+            network_mode=network_mode,
+        ),
+        usage=UsageInfo(latency_ms=0),
+    )
+    return JudgeOutcome(event=event, raw_text=desc, ok=True)
 
 
 def judge_frame_multi(
@@ -672,11 +746,13 @@ def judge_frame_multi(
     # 不做这一步时，9 个子项各自都会倾向"在这张图里找到本项缺陷"，
     # 结果是同一处缺陷被两个子项同时报出，甚至归到画面里根本没有的大类下。
     specs: list[SubItemSpec] = list(check_items.specs)
+    extra_outcomes: list[JudgeOutcome] = []
     if check_items.prescreen and len(check_items.prescreen_anchors) > 1 and specs:
         prompt = build_prescreen_prompt(check_items.prescreen_anchors)
         prescreen_ok = False
         present_codes: set[str] = set()
         prescreen_error = ""
+        res = None
         try:
             res = client.chat_vision(work_bytes, prompt, model=model, json_mode=True)
             parsed_prescreen = parse_prescreen_output(res.text)
@@ -693,6 +769,8 @@ def judge_frame_multi(
                 ok=True,
                 model=res.model or model,
                 latency_ms=res.latency_ms,
+                prompt=prompt[:1600],
+                response=res.text[:2000],
                 items=[
                     {"code": i.code, "present": i.present, "reason": i.reason[:120]}
                     for i in parsed_prescreen.items
@@ -702,9 +780,38 @@ def judge_frame_multi(
                     {s.item_code for s in specs} - present_codes
                 ),
             )
+            other_out: JudgeOutcome | None = None
+            if parsed_prescreen.other_present and parsed_prescreen.other_desc.strip():
+                other_out = _other_outcome(
+                    desc=parsed_prescreen.other_desc.strip(),
+                    frame_ref=frame_ref,
+                    store=store,
+                    rules=rules,
+                    model=res.model or model,
+                    network_mode=network_mode,
+                    prompt_version=check_items.prompt_version,
+                    work=work,
+                    work_bytes=work_bytes,
+                )
+                _trace(
+                    trace_sink,
+                    "prescreen_other",
+                    desc=parsed_prescreen.other_desc.strip()[:200],
+                )
             if present_codes:
                 specs = [s for s in specs if s.item_code in present_codes]
+                if other_out is not None:
+                    extra_outcomes.append(other_out)
             else:
+                # 没有清单内设备：若预筛报了清单外隐患，就以它为主结论（否则会被
+                # 「无判定对象」覆盖，等于把超纲内容丢掉）。
+                if other_out is not None:
+                    _trace(
+                        trace_sink,
+                        "prescreen_skip",
+                        reason="画面里没有清单内大类的设备，仅保留「清单外」结论",
+                    )
+                    return [other_out]
                 _trace(
                     trace_sink,
                     "prescreen_skip",
@@ -724,7 +831,10 @@ def judge_frame_multi(
                     )
                 ]
         if not prescreen_ok:
-            _trace(trace_sink, "prescreen", ok=False, error=prescreen_error)
+            _trace(
+                trace_sink, "prescreen", ok=False, error=prescreen_error[:500],
+                model=model, prompt=prompt[:1600], response=res.text[:2000] if res else "",
+            )
 
     _trace(
         trace_sink,
@@ -797,6 +907,11 @@ def judge_frame_multi(
                         failure = f"重试后仍无法解析：{exc3}"
 
         if res is None or parsed is None:
+            _trace(
+                trace_sink, "judge_error", sub=spec.sub_code, name=spec.sub_name,
+                model=model, error=(failure or "")[:500], prompt=prompt[:1600],
+                response=res.text[:2000] if res else "",
+            )
             evidence = _save_evidence(
                 store, frame_ref, event_id, evidence_img, spec_bytes, None, 0
             )
@@ -926,7 +1041,7 @@ def judge_frame_multi(
             )
             if not vr.available:
                 verdict_review = True
-                verify_note = f"；二次确认不可用（{vr.reason}），转人工"
+                verify_note = "；二次确认不可用，转人工复核"
             elif not vr.confirmed:
                 verdict_is_hazard = False
                 verdict_conf = min(verdict_conf, vr.confidence)
@@ -974,13 +1089,18 @@ def judge_frame_multi(
         outcomes = list(pool.map(run_one, specs))
     # 仲裁：同一处缺陷被多个子项同时判为隐患时，只保留最可信的一条
     before = sum(1 for o in outcomes if o.ok and o.event.verdict.is_hazard)
-    arbitrate_outcomes(outcomes, iou_threshold=check_items.dedupe_iou)
+    arbitrate_outcomes(
+        outcomes,
+        iou_threshold=check_items.dedupe_iou,
+        contain_threshold=check_items.dedupe_contain,
+    )
     after = sum(1 for o in outcomes if o.ok and o.event.verdict.is_hazard)
     if before != after:
         _trace(
             trace_sink,
             "arbitrate",
             iou_threshold=check_items.dedupe_iou,
+            contain_threshold=check_items.dedupe_contain,
             hazards_before=before,
             hazards_after=after,
             demoted=[
@@ -1003,6 +1123,8 @@ def judge_frame_multi(
                 trace_sink=trace_sink,
             )
         )
+    if extra_outcomes:
+        outcomes.extend(extra_outcomes)
     return outcomes
 
 

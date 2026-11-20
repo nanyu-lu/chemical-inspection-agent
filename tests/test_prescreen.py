@@ -216,3 +216,36 @@ def test_arbitrate_keeps_hazards_without_bbox() -> None:
     assert sum(1 for o in outcomes if o.event.verdict.is_hazard) == 2
 
 
+def test_arbitrate_containment_merges_big_small_box() -> None:
+    """整片法兰（大框）vs 单颗螺母（小框）：IoU 只有 0.11，靠包含度合并。"""
+    big = _hazard_outcome("6.11", 0.9, [100, 100, 700, 700])       # 大框
+    small = _hazard_outcome("6.9", 0.6, [300, 300, 400, 400])      # 完全落在大框内
+    outcomes = arbitrate_outcomes([big, small], iou_threshold=0.5, contain_threshold=0.7)
+    kept = [o for o in outcomes if o.event.verdict.is_hazard]
+    assert [o.event.verdict.sub_item_code for o in kept] == ["6.11"]
+    assert "重复判定" in small.event.verdict.reason
+
+
+def test_arbitrate_containment_can_be_disabled() -> None:
+    """contain_threshold=0 时退回纯 IoU 判重，大框套小框不合并。"""
+    big = _hazard_outcome("6.11", 0.9, [100, 100, 700, 700])
+    small = _hazard_outcome("6.9", 0.6, [300, 300, 400, 400])
+    outcomes = arbitrate_outcomes([big, small], iou_threshold=0.5, contain_threshold=0.0)
+    assert sum(1 for o in outcomes if o.event.verdict.is_hazard) == 2
+
+
+def test_prescreen_other_channel_emits_review_event(tmp_path: Path) -> None:
+    """清单外隐患：预筛 other_present=true → 出一条「清单外·待归类」转人工。"""
+    payload = {
+        "items": [{"code": "CI-06", "present": False, "reason": "画面里没有法兰"}],
+        "other_present": True,
+        "other_desc": "电缆桥架盖板缺失，左上角电缆裸露",
+    }
+    outcomes = _run(tmp_path, MockClient(prescreen_json=json.dumps(payload, ensure_ascii=False)))
+    others = [o for o in outcomes if "[清单外" in (o.event.verdict.reason or "")]
+    assert len(others) == 1
+    assert others[0].event.verdict.is_hazard is False
+    assert others[0].event.verdict.need_manual_review is True
+    assert "电缆桥架盖板缺失" in others[0].event.verdict.reason
+
+

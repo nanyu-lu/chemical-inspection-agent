@@ -46,6 +46,8 @@ class PilotCheckItems:
     prescreen: bool = True
     # 同一处缺陷被多个子项同时判为隐患时的 bbox 重合阈值（0~1）
     dedupe_iou: float = 0.5
+    # 包含度阈值：小框有多少比例落在对方框内（解决「大框套小框」IoU 偏低漏合并）
+    dedupe_contain: float = 0.7
     # 预筛用的大类锚点：(item_code, 可见主体描述)
     prescreen_anchors: tuple[tuple[str, str], ...] = field(default_factory=tuple)
 
@@ -177,6 +179,7 @@ def load_pilot_check_items(config_dir: Path) -> PilotCheckItems | None:
         concurrency=concurrency,
         prescreen=bool(pilot.get("prescreen", True)),
         dedupe_iou=float(pilot.get("dedupe_iou", 0.5)),
+        dedupe_contain=float(pilot.get("dedupe_contain", 0.7)),
         prescreen_anchors=tuple(anchors),
     )
 
@@ -256,7 +259,8 @@ def _build_v2(spec: SubItemSpec, boundary: str) -> str:
 
 
 PRESCREEN_OUTPUT_SPEC = (
-    '{"items": [{"code": "CI-06", "present": false, "reason": ""}]}'
+    '{"items": [{"code": "CI-06", "present": false, "reason": ""}], '
+    '"other_present": false, "other_desc": ""}'
 )
 
 
@@ -281,6 +285,11 @@ def build_prescreen_prompt(anchors: tuple[tuple[str, str], ...]) -> str:
 3. 设备被完全遮挡或小到无法辨认 → present=false。
 4. 图片可能带人工红圈、箭头、水印：这些是标注，不是设备，也不能作为 present=true 的依据。
 5. 每类都要给出结论，不要遗漏；reason 用一句话写依据（画面哪个位置看到了什么）。
+6. 清单外：如果画面里存在明显的设备类隐患，但设备不属于上面任何一类
+   （如电缆桥架、消防沙池、气瓶、叉车、配电箱、吨桶等），
+   令 other_present=true，并在 other_desc 用一句话写「设备 + 看到什么异常 + 位置」，
+   例如「电缆桥架盖板缺失，左上角电缆裸露」。没有就给 false 与空串。
+7. other 只写你确实看到的实体，不要猜清单里最接近的那一类。
 
 只输出严格 JSON，不要 markdown、不要解释：
 {PRESCREEN_OUTPUT_SPEC}

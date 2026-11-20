@@ -14,8 +14,10 @@ concurrency: 4
 # 预筛：先判断画面里有没有这类设备，没有就整类跳过（避免对着管道硬找法兰螺栓、
 # 避免把法兰缺陷记到画面里根本不存在的防爆电气名下）。
 prescreen: true
-# 仲裁：两个子项报出的 bbox 重合度 ≥ 该值时视为同一处缺陷，只保留置信最高的一条。
+# 仲裁：bbox 重合 → 视为同一处缺陷，只留置信最高的一条。
+# 判重双判据：IoU≥dedupe_iou 或 小框包含度≥dedupe_contain（兜住大框套小框）
 dedupe_iou: 0.5
+dedupe_contain: 0.7
 
 items:
   - code: CI-06          # 法兰

@@ -283,6 +283,10 @@ class PrescreenOutput(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     items: list[PrescreenItem] = Field(default_factory=list)
+    # 清单外：画面里有明显隐患，但设备不属于上面任何一个大类。
+    # 用于兜住"45 项之外"的内容，避免被静默丢掉。
+    other_present: bool = False
+    other_desc: str = ""
 
 
 class SubItemVerdict(BaseModel):
