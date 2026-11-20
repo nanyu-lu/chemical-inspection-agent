@@ -1,0 +1,634 @@
+version: 2026-11-20.draft.1
+note: 自动起草，未经专家确认；enabled 全为 false，确认后再逐批启用
+source: 业主训练文档正文（第四~七批 labels.csv 的 note 列）+ 目录名
+sub_items:
+  '1.4':
+    name: 安全阀进或出口排放管线上设置了闸阀，且闸阀阀杆垂直安装，一旦阀杆与闸板连接失效造成闸板脱落，下部的闸板会在重力的作用下直接回落到阀座上使得安全阀进出口介质泄放通道被完全封闭
+    item_code: CI-01
+    criteria: 安全阀/安全阀进或出口排放管线上设置了闸阀，且闸阀阀杆垂直安装，一旦阀杆与闸板连接失效造成闸板脱落，下部的闸板会在重力的作用下直接回落到阀座上使得安全阀进出口介质泄放通道被完全封闭。画面中可见的缺陷证据（取自业主文档同子项描述）：安全阀进或出口排放管线上设置了闸阀，且闸阀阀杆垂直安装，一旦阀杆与闸板连接失效造成闸板脱落，下部的闸板会在重力的作用下直；管道安全阀后闸阀阀杆垂直安装；安全阀放空管线闸阀竖直安装。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '2.2':
+    name: 当爆破片安全装置的夹持器为插入式时，夹持器没有安装在法兰的重心；
+    item_code: CI-02
+    criteria: 爆破片/当爆破片安全装置的夹持器为插入式时，夹持器没有安装在法兰的重心；。画面中可见的缺陷证据（取自业主文档同子项描述）：无盲法兰和盲堵。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '2.4':
+    name: 爆破片泄压管路出口被堵塞或出口管路存在阀门且阀门处于关闭状态；
+    item_code: CI-02
+    criteria: 爆破片/爆破片泄压管路出口被堵塞或出口管路存在阀门且阀门处于关闭状态；。画面中可见的缺陷证据（取自业主文档同子项描述）：安全出口被堵塞、占用。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '2.13':
+    name: 夹持器端面比爆破片拱顶低，且无防护罩（裸露在外）；
+    item_code: CI-02
+    criteria: 爆破片/夹持器端面比爆破片拱顶低，且无防护罩（裸露在外）；。画面中可见的缺陷证据（取自业主文档同子项描述）：电灯无防护罩；叶轮无防护罩；手持砂轮无防护罩。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '3.6':
+    name: 爆破片与安全阀之间的腔体上，没有装排气阀、压力表或报警指示器，腔体部位无任何附局阀件、仪表；
+    item_code: CI-03
+    criteria: 安全阀与爆破片安全/爆破片与安全阀之间的腔体上，没有装排气阀、压力表或报警指示器，腔体部位无任何附局阀件、仪表；。画面中可见的缺陷证据（取自业主文档同子项描述）：硫酸过滤器顶部爆破片与安全阀之间的腔体未设置排气阀、压力表或其他报警指示器；马路上无任何标识；药剂桶上无任何标识。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '4.1':
+    name: 泄压人孔盖与罐体或支架之间用铁丝、钢丝绳、塑料绳等捆绑定；
+    item_code: CI-04
+    criteria: 泄压人孔/泄压人孔盖与罐体或支架之间用铁丝、钢丝绳、塑料绳等捆绑定；。画面中可见的缺陷证据（取自业主文档同子项描述）：钢丝绳扭曲破损。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '5.8':
+    name: 甲B、乙类液体储罐呼吸阀未配备阻火器;
+    item_code: CI-05
+    criteria: 呼吸阀/甲B、乙类液体储罐呼吸阀未配备阻火器;。画面中可见的缺陷证据（取自业主文档同子项描述）：柴油储罐顶部呼吸阀未设置阻火器；车辆无阻火器；甲B、乙、丙A类液体采用上装式鹤管。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '6.7':
+    name: 管道法兰螺栓未使用同一规格，或安装方向不一致；
+    item_code: CI-06
+    criteria: 法兰/管道法兰螺栓未使用同一规格，或安装方向不一致；。画面中可见的缺陷证据（取自业主文档同子项描述）：螺栓安装长短不一；法兰连接材质不一致；污水/废气总管上的法兰螺栓未上全。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '6.9':
+    name: 法兰密封面有介质混痕迹（如结霜、结垢、腐蚀斑）；
+    item_code: CI-06
+    criteria: 法兰/法兰密封面有介质混痕迹（如结霜、结垢、腐蚀斑）；：画面中出现该子项描述的可见状态，且能指出具体部位。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: true
+  '6.11':
+    name: 法兰螺栓松动、缺失或腐蚀生锈；
+    item_code: CI-06
+    criteria: 法兰/法兰螺栓松动、缺失或腐蚀生锈；。画面中可见的缺陷证据（取自业主文档同子项描述）：踏梯螺栓腐蚀，强度降低；机泵润滑油缺失或不足；螺母缺失/锈蚀。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '6.13':
+    name: 长度过短导致丝扣外露不足2-3扣；
+    item_code: CI-06
+    criteria: 法兰/长度过短导致丝扣外露不足2-3扣；：画面中出现该子项描述的可见状态，且能指出具体部位。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: true
+  '7.3':
+    name: 管道外防腐层鼓包、剥落、破损露出金属本体，腐蚀严重；
+    item_code: CI-07
+    criteria: 工业管道（压力管道/管道外防腐层鼓包、剥落、破损露出金属本体，腐蚀严重；。画面中可见的缺陷证据（取自业主文档同子项描述）：阀门腐蚀严重；设备腐蚀严重；承重立柱腐蚀严重。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '7.5':
+    name: 管道焊缝外观质量不合格存在鼓包、裂纹、凹凸不平、未焊透、未熔合等现场；
+    item_code: CI-07
+    criteria: 工业管道（压力管道/管道焊缝外观质量不合格存在鼓包、裂纹、凹凸不平、未焊透、未熔合等现场；。画面中可见的缺陷证据（取自业主文档同子项描述）：防护网不合格；螺栓安装不合格；不合格捆扎起吊。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '7.11':
+    name: 管道低点排污口或高点放空口言法兰缺失或未上紧螺栓或上紧螺栓缺失；
+    item_code: CI-07
+    criteria: 工业管道（压力管道/管道低点排污口或高点放空口言法兰缺失或未上紧螺栓或上紧螺栓缺失；。画面中可见的缺陷证据（取自业主文档同子项描述）：法兰连接螺栓缺失；管道阀门螺栓不全或未满丝。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '7.15':
+    name: 穿楼层（穿墙）管道未设套管或孔洞未封堵
+    item_code: CI-07
+    criteria: 工业管道（压力管道/穿楼层（穿墙）管道未设套管或孔洞未封堵。画面中可见的缺陷证据（取自业主文档同子项描述）：穿楼层（穿墙）管道未设套管或孔洞未封堵。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '8.13':
+    name: 泵、压缩机进出口管道的T型支撑未加减震垫；
+    item_code: CI-08
+    criteria: 管道支承件/泵、压缩机进出口管道的T型支撑未加减震垫；。画面中可见的缺陷证据（取自业主文档同子项描述）：储罐进出口管线采用硬支撑；管道泵出口管道无支撑、无压力表；储罐进出口软连接前设硬性支撑。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '10.7':
+    name: 使用非导电容器盛装易燃液体如塑料桶、塑料瓶等；
+    item_code: CI-10
+    criteria: 静电接地/使用非导电容器盛装易燃液体如塑料桶、塑料瓶等；。画面中可见的缺陷证据（取自业主文档同子项描述）：易燃介质使用塑料瓶取样；使用塑料软管输送易燃液体时，未使用导电软管；使用非金属软管装卸可燃液体。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '10.11':
+    name: 一静电消除器（离子风机）未启用或失效，静电释放灯不亮或接地线缆断裂等；
+    item_code: CI-10
+    criteria: 静电接地/一静电消除器（离子风机）未启用或失效，静电释放灯不亮或接地线缆断裂等；。画面中可见的缺陷证据（取自业主文档同子项描述）：静电释放器设置在防火堤内。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '11.1':
+    name: 防爆分区内使用电气设备设施铭牌上无防爆EX标识，非防爆；
+    item_code: CI-11
+    criteria: 防爆电气设备/防爆分区内使用电气设备设施铭牌上无防爆EX标识，非防爆；。画面中可见的缺陷证据（取自业主文档同子项描述）：无 EX 标识；防爆电气设备铭牌被油漆覆盖遮挡；设备无位号标识。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '11.2':
+    name: I类场所使用非防爆电气，或选用的防爆电气设备类型与实际使用环境不匹配（如在有可燃气体的区域选用仅适用于粉尘环境的防
+    item_code: CI-11
+    criteria: 防爆电气设备/I类场所使用非防爆电气，或选用的防爆电气设备类型与实际使用环境不匹配（如在有可燃气体的区域选用仅适用于粉尘环境的防。画面中可见的缺陷证据（取自业主文档同子项描述）：涉氢环境电气设备的防爆级别不符合要求；可燃性粉尘的除尘系统电机为非防爆电机；防爆电气设备私自开孔，存在未经批准的修改。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '11.3':
+    name: 防爆电气设备设施或带EX标识的防爆接线盒外壳开裂、螺栓（或垫圈或弹簧垫等）缺失、螺栓松动；
+    item_code: CI-11
+    criteria: 防爆电气设备/防爆电气设备设施或带EX标识的防爆接线盒外壳开裂、螺栓（或垫圈或弹簧垫等）缺失、螺栓松动；。画面中可见的缺陷证据（取自业主文档同子项描述）：防爆接线盒、防爆电箱的紧固螺栓缺失；防爆电气设备外壳接地线采用“串联”方式连接；防爆接线箱从上部进线。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '11.4':
+    name: 空闲的电缆进线口没有使用防爆格兰头且无封堵；
+    item_code: CI-11
+    criteria: 防爆电气设备/空闲的电缆进线口没有使用防爆格兰头且无封堵；。画面中可见的缺陷证据（取自业主文档同子项描述）：进线口封堵问题；空闲进线口/无效封堵；电缆进口处脱落。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '11.5':
+    name: 多个电缆共用一个电缆进线口、电缆绝缘皮破损；
+    item_code: CI-11
+    criteria: 防爆电气设备/多个电缆共用一个电缆进线口、电缆绝缘皮破损；。画面中可见的缺陷证据（取自业主文档同子项描述）：绝缘皮破损，绝缘强度降低；绝缘胶布破损。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '11.7':
+    name: 防爆格兰头脱落或未拧紧；
+    item_code: CI-11
+    criteria: 防爆电气设备/防爆格兰头脱落或未拧紧；。画面中可见的缺陷证据（取自业主文档同子项描述）：防爆格兰头脱落或未拧紧；格兰头未拧紧；格兰头/密封圈。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '11.17':
+    name: 防爆分区内叉车、火灾报警模块、消防风门电控装置等未采用防爆型式（如普通叉车进入1区）；
+    item_code: CI-11
+    criteria: 防爆电气设备/防爆分区内叉车、火灾报警模块、消防风门电控装置等未采用防爆型式（如普通叉车进入1区）；。画面中可见的缺陷证据（取自业主文档同子项描述）：火灾报警电话缺少安全标识；火灾报警按钮不具备声光报警功能；叉车负载过重。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '13.6':
+    name: 围堰围合范围不足，未完全包围储罐或设备，有一侧无围挡形成口；
+    item_code: CI-13
+    criteria: 围堰防火堤/围堰围合范围不足，未完全包围储罐或设备，有一侧无围挡形成口；。画面中可见的缺陷证据（取自业主文档同子项描述）：突出物件处无围挡。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '14.2':
+    name: 固定式可燃有毒气体检测仪未安装阀门组或法兰组近，安装位置被管道、设备遮挡导致气体扩散路径受阻；
+    item_code: CI-14
+    criteria: 固定式可燃有毒气体城或装卸站台）/固定式可燃有毒气体检测仪未安装阀门组或法兰组近，安装位置被管道、设备遮挡导致气体扩散路径受阻；。画面中可见的缺陷证据（取自业主文档同子项描述）：可燃或有毒气体探测器未送电；可燃/有毒气体探头被其他杂物包裹遮实；可燃/有毒气体手动取样口处未设置气体探测器。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '15.3':
+    name: 现场SIS防爆控制柜（带EX标识）缺少螺栓、进线孔无封堵；
+    item_code: CI-15
+    criteria: 紧急切断阀/现场SIS防爆控制柜（带EX标识）缺少螺栓、进线孔无封堵；。画面中可见的缺陷证据（取自业主文档同子项描述）：法兰缺少螺栓；缺少地脚螺栓。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '17.5':
+    name: 压力表实际指针没有在表盘满量程的1/3~2/3之间，压力表量程选择不当
+    item_code: CI-17
+    criteria: 压力表/压力表实际指针没有在表盘满量程的1/3~2/3之间，压力表量程选择不当。画面中可见的缺陷证据（取自业主文档同子项描述）：压力表量程过大，不能精确显示储罐压力；防护罩选择不当并且已经断裂；倒链储存不当。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '17.7':
+    name: 消防水泵吸水管没有设置压力表
+    item_code: CI-17
+    criteria: 压力表/消防水泵吸水管没有设置压力表。画面中可见的缺陷证据（取自业主文档同子项描述）：压力表没有设置报警线；消防水泵接合器标识缺失；消防水带挪作他用。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '17.12':
+    name: 对于操作温度超过60℃的工艺介质的系统压力表，引压管上没有设置冷凝圈或冷凝弯
+    item_code: CI-17
+    criteria: 压力表/对于操作温度超过60℃的工艺介质的系统压力表，引压管上没有设置冷凝圈或冷凝弯。画面中可见的缺陷证据（取自业主文档同子项描述）：蒸汽管线上压力表未装设冷凝圈或冷凝弯。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '17.15':
+    name: 泵出口未设置压力表
+    item_code: CI-17
+    criteria: 压力表/泵出口未设置压力表。画面中可见的缺陷证据（取自业主文档同子项描述）：管道泵进出口管道未加支撑，泵出口未设置压力表；机泵出口采取硬性连接。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '19.2':
+    name: 液化烃、液氨、液氧等易燃易爆、有毒有害液化气体的充装未使用万向节管道充装系统；
+    item_code: CI-19
+    criteria: 装卸作业/液化烃、液氨、液氧等易燃易爆、有毒有害液化气体的充装未使用万向节管道充装系统；。画面中可见的缺陷证据（取自业主文档同子项描述）：液化烃、液氯、液氨卸车采用软管；装置现场液化气取样，未使用密闭取样。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '19.10':
+    name: 现场软管使用未在软管接头处有效固定或仅以铁丝缠绕绑扎
+    item_code: CI-19
+    criteria: 装卸作业/现场软管使用未在软管接头处有效固定或仅以铁丝缠绕绑扎。画面中可见的缺陷证据（取自业主文档同子项描述）：现场软管使用未在软管接头处有效固定或仅以铁丝缠绕绑扎；现场氧气、乙炔瓶的橡胶软管用铁丝绑扎。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '23.7':
+    name: 反应釜安全阀或爆破片出口泄放管道与系统抽真空管道共用一根管道有被物料堵塞风险；
+    item_code: CI-23
+    criteria: 反应釜/反应釜安全阀或爆破片出口泄放管道与系统抽真空管道共用一根管道有被物料堵塞风险；。画面中可见的缺陷证据（取自业主文档同子项描述）：安全阀出口管道不满足泄放要求；安全出口、疏散通道被物料等堵塞；物料不安全泄漏。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '24.4':
+    name: 固定式开关柜周围间距不足，背面距离墙面距离小于0.05米，影响散热与操作空间；
+    item_code: CI-24
+    criteria: 配电（控制）箱、柜/固定式开关柜周围间距不足，背面距离墙面距离小于0.05米，影响散热与操作空间；。画面中可见的缺陷证据（取自业主文档同子项描述）：操作空间狭窄；配电柜操作空间狭窄；维修操作空间狭窄。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '24.7':
+    name: 固定式开关柜周围堆放杂物和可燃物，影响散热与操作空间；
+    item_code: CI-24
+    criteria: 配电（控制）箱、柜/固定式开关柜周围堆放杂物和可燃物，影响散热与操作空间；。画面中可见的缺陷证据（取自业主文档同子项描述）：易燃物随意堆放；管材堆放杂乱影响楼梯通行；石棉随意堆放。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '24.26':
+    name: 配电箱内接线凌乱不规范，存在交叉缠绕等氢空，容易引发短路、接触不良；
+    item_code: CI-24
+    criteria: 配电（控制）箱、柜/配电箱内接线凌乱不规范，存在交叉缠绕等氢空，容易引发短路、接触不良；。画面中可见的缺陷证据（取自业主文档同子项描述）：管路支撑不规范。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '24.42':
+    name: 配电箱无铭牌标志，无法识别设备信息及操作规范；
+    item_code: CI-24
+    criteria: 配电（控制）箱、柜/配电箱无铭牌标志，无法识别设备信息及操作规范；：画面中出现该子项描述的可见状态，且能指出具体部位。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: true
+  '25.1':
+    name: 配电室的百叶窗上未设置防鼠网；
+    item_code: CI-25
+    criteria: 配电室/配电室的百叶窗上未设置防鼠网；。画面中可见的缺陷证据（取自业主文档同子项描述）：储罐氮封管道上未设置止回阀。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '25.8':
+    name: 变配电室内未设置温度计；
+    item_code: CI-25
+    criteria: 配电室/变配电室内未设置温度计；。画面中可见的缺陷证据（取自业主文档同子项描述）：配电室内未设置温湿度计；防火堤内未设置集水措施。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '25.9':
+    name: 变配电室内未配备灭火器，存在火灾隐患；
+    item_code: CI-25
+    criteria: 配电室/变配电室内未配备灭火器，存在火灾隐患；。画面中可见的缺陷证据（取自业主文档同子项描述）：高压配电室未配备干粉灭火器。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '26.3':
+    name: 临时用电的电缆随意敷设在地面上,未采取防机械伤害的措施；
+    item_code: CI-26
+    criteria: 电缆布设/临时用电的电缆随意敷设在地面上,未采取防机械伤害的措施；。画面中可见的缺陷证据（取自业主文档同子项描述）：电缆铺设在地面上；临时用电线路沿地面敷设未采取保护措施；消防泵房未采取防水淹的措施。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '27.2':
+    name: 电动工具外壳、手柄有裂缝或破损；
+    item_code: CI-27
+    criteria: 电动工具/移动电器设备/电动工具外壳、手柄有裂缝或破损；。画面中可见的缺陷证据（取自业主文档同子项描述）：罐区防火堤有裂缝；储罐防火堤有裂缝。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '27.3':
+    name: 电动工具电源线有破损；
+    item_code: CI-27
+    criteria: 电动工具/移动电器设备/电动工具电源线有破损；。画面中可见的缺陷证据（取自业主文档同子项描述）：电焊机电源线防护套破损。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '29.1':
+    name: 冲剪压设备未设置安全防护隔栏等安全保护装置，人员手部已进入危险区，存在挤压、剪切伤害风险；
+    item_code: CI-29
+    criteria: 机械设备/冲剪压设备未设置安全防护隔栏等安全保护装置，人员手部已进入危险区，存在挤压、剪切伤害风险；。画面中可见的缺陷证据（取自业主文档同子项描述）：防护装置没有复位；物料泵的联轴器、传动轮周围未设置安全防护罩；装置平台未设置消防竖管。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '29.3':
+    name: 机械设备转动部位缺失可靠隔离防护装置（防护罩、防护网或防护栏杆）；
+    item_code: CI-29
+    criteria: 机械设备/机械设备转动部位缺失可靠隔离防护装置（防护罩、防护网或防护栏杆）；。画面中可见的缺陷证据（取自业主文档同子项描述）：转动设备无防护罩；防护罩应加防护网；转动链条无防护罩。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '29.4':
+    name: 易于倾倒的直立机械设备或装置未设置隔离防撞措施或未设置禁止推动警示标识；
+    item_code: CI-29
+    criteria: 机械设备/易于倾倒的直立机械设备或装置未设置隔离防撞措施或未设置禁止推动警示标识；。画面中可见的缺陷证据（取自业主文档同子项描述）：无防砸警示标识；气瓶未设置防止倾倒的措施；疏散通道未设置疏散标识。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 近景，目标部位占画面 1/3 以上且可分辨单颗/单处细节
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '29.8':
+    name: 机械设备检修时未采取断电挂牌或上锁等防止意外启动措施；
+    item_code: CI-29
+    criteria: 机械设备/机械设备检修时未采取断电挂牌或上锁等防止意外启动措施；。画面中可见的缺陷证据（取自业主文档同子项描述）：设备检修的电源未断电、未挂牌；只挂牌未上锁。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '29.11':
+    name: 立式电机风罩上方无防止垂直坠落异物的防护罩
+    item_code: CI-29
+    criteria: 机械设备/立式电机风罩上方无防止垂直坠落异物的防护罩。画面中可见的缺陷证据（取自业主文档同子项描述）：立式电机风罩上方无防止垂直坠落异物的防护罩；电机接线盒无防护罩；立式防爆电机未安装防异物坠入的防护罩。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '33.1':
+    name: 超过2米高处作业人员未佩戴并系挂五点式安全带；
+    item_code: CI-33
+    criteria: 高处作业/超过2米高处作业人员未佩戴并系挂五点式安全带；。画面中可见的缺陷证据（取自业主文档同子项描述）：高处作业人员未系挂安全带；高处作业未系安全带；高处作业佩戴的安全带不规范。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '33.5':
+    name: 高处作业平台的脚手板直接搭放在平台上，没有使用铁丝等牢固的固定措施；
+    item_code: CI-33
+    criteria: 高处作业/高处作业平台的脚手板直接搭放在平台上，没有使用铁丝等牢固的固定措施；。画面中可见的缺陷证据（取自业主文档同子项描述）：脚手板没有固定；脚手板没捆扎固定；脚手板未铺满。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '33.10':
+    name: 高处作业平台上护栏无踢脚板，工具可能掉落；
+    item_code: CI-33
+    criteria: 高处作业/高处作业平台上护栏无踢脚板，工具可能掉落；：画面中出现该子项描述的可见状态，且能指出具体部位。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: true
+  '33.17':
+    name: 高处作业人员不走楼梯、斜步道、正式梯子、满铺的作业平台等安全位置，而是沿钢管、工艺管道等禁止人员通行位置行走；
+    item_code: CI-33
+    criteria: 高处作业/高处作业人员不走楼梯、斜步道、正式梯子、满铺的作业平台等安全位置，而是沿钢管、工艺管道等禁止人员通行位置行走；：画面中出现该子项描述的可见状态，且能指出具体部位。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: true
+  '33.18':
+    name: 移动作业平台无护栏或护栏过低；
+    item_code: CI-33
+    criteria: 高处作业/移动作业平台无护栏或护栏过低；。画面中可见的缺陷证据（取自业主文档同子项描述）：高空作业平台无护栏；楼梯临过侧无护栏。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '34.8':
+    name: 吊钩钩头放脱钩装置固定插销使用铁丝不符合安全使用要求；
+    item_code: CI-34
+    criteria: 吊装作业/吊钩钩头放脱钩装置固定插销使用铁丝不符合安全使用要求；。画面中可见的缺陷证据（取自业主文档同子项描述）：螺栓安装不符合规范；取样点不符合设计标准。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '34.32':
+    name: 吊车吊钩上钢丝绳只有一个U型绳卡，未设置至少两个绳卡；
+    item_code: CI-34
+    criteria: 吊装作业/吊车吊钩上钢丝绳只有一个U型绳卡，未设置至少两个绳卡；。画面中可见的缺陷证据（取自业主文档同子项描述）：水封罐未设置U型溢流管。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '36.5':
+    name: 违规使用螺母充当拉结件，受力拉扯强度不足；
+    item_code: CI-36
+    criteria: 钢结构安装/违规使用螺母充当拉结件，受力拉扯强度不足；。画面中可见的缺陷证据（取自业主文档同子项描述）：绝缘强度不够；支撑强度不够；吊装作业违规使用麻绳。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '36.6':
+    name: 违规使用自制建议操作平台，建议操作平台防护高度不足，稳定性差；
+    item_code: CI-36
+    criteria: 钢结构安装/违规使用自制建议操作平台，建议操作平台防护高度不足，稳定性差；。画面中可见的缺陷证据（取自业主文档同子项描述）：操作平台地面严重腐蚀；水封井水封高度不足或无水封。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '38.1':
+    name: 气瓶无防倾倒措施，直立放置在地面；
+    item_code: CI-38
+    criteria: 气瓶/气瓶无防倾倒措施，直立放置在地面；。画面中可见的缺陷证据（取自业主文档同子项描述）：气瓶存放时未采取防倾倒措施；气瓶无防护帽、防撞圈。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '38.22':
+    name: 涉及爆炸危险区域的气瓶使用中用金属铁链固定气瓶，铁链摩擦碰撞过程可能产生火花，应使用非金属绑带、专用气瓶架或栅栏固定等；
+    item_code: CI-38
+    criteria: 气瓶/涉及爆炸危险区域的气瓶使用中用金属铁链固定气瓶，铁链摩擦碰撞过程可能产生火花，应使用非金属绑带、专用气瓶架或栅栏固定等；。画面中可见的缺陷证据（取自业主文档同子项描述）：泡沫罐设置在爆炸危险区域内。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '38.33':
+    name: 可燃气体如乙炔气瓶存储区域未配备可燃气体监测报警装置；
+    item_code: CI-38
+    criteria: 气瓶/可燃气体如乙炔气瓶存储区域未配备可燃气体监测报警装置；。画面中可见的缺陷证据（取自业主文档同子项描述）：可燃气体报警控制器无主、备电源自动转换装置；汽油泵房未配置防止可燃气体积聚地设施。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中景，目标主体与作业环境同时入画
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
+  '39.26':
+    name: 电梯基础未做防雷接地；
+    item_code: CI-39
+    criteria: 施工电梯/电梯基础未做防雷接地；。画面中可见的缺陷证据（取自业主文档同子项描述）：洗眼器未做防冻保温；未做绝缘处理。
+    boundary: 不算缺陷：画面中没有该设备/部位；目标被完全遮挡或小于可辨识尺寸；仅有红圈、白字说明、水印等标注而无实体异常。
+    observation: 中近景，能看清设备本体与异常部位
+    draft: true
+    criteria_confirmed: false
+    enabled: false
+    needs_text: false
