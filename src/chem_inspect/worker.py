@@ -126,9 +126,20 @@ class FrameWorker:
                     sha256=frame.sha256,
                 )
                 def flush(steps: list[dict]) -> None:
-                    """每完成一步就把链路写回 DB，前端可边跑边看。"""
-                    frame.trace_json = json.dumps(steps, ensure_ascii=False)
-                    s.commit()
+                    """每完成一步就把链路写回 DB，前端可边跑边看。
+
+                    用独立 session 写：主事务正在跑判定，直接 commit 会撞上
+                    「transaction is closed / _prepare_impl in progress」，
+                    结果是思考链一条都存不下来（之前线上就是这样，trace 恒为空）。
+                    """
+                    payload = json.dumps(steps, ensure_ascii=False)
+                    try:
+                        with session_scope() as s2:
+                            row = s2.get(Frame, frame.id)
+                            if row is not None:
+                                row.trace_json = payload
+                    except Exception as exc:  # noqa: BLE001 - 追踪失败不影响判定
+                        log.warning("trace 落库失败：%s", exc)
 
                 trace: TraceList = TraceList(flush)
                 outcomes = judge_frame_multi(

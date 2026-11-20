@@ -93,9 +93,20 @@ class Settings(BaseSettings):
 
     def model_post_init(self, __context: object, /) -> None:
         # Key 优先级：环境变量/.env（已由 BaseSettings 读入）> 用户目录 config.json
-        if not self.maas_api_key:
-            from .credentials import load_api_key
+        from .credentials import load_api_key, load_config
 
+        cfg = load_config()
+        provider = str(cfg.get("provider") or "").strip()
+        if provider and self.llm_provider == "maas":
+            self.llm_provider = provider
+        if provider == "opencode":
+            self.opencode_base_url = str(cfg.get("base_url") or self.opencode_base_url)
+            self.opencode_vision_model = str(cfg.get("vision_model") or "")
+            self.opencode_verify_model = str(cfg.get("verify_model") or "")
+            self.opencode_ocr_model = str(cfg.get("ocr_model") or "")
+            if not self.opencode_api_key:
+                self.opencode_api_key = str(cfg.get("api_key") or "")
+        if not self.maas_api_key:
             key = load_api_key()
             if key:
                 self.maas_api_key = key

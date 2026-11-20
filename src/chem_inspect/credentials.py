@@ -18,6 +18,18 @@ from .paths import user_config_path
 ENV_KEY = "MAAS_API_KEY"
 
 
+def load_config() -> dict:
+    """读用户目录 config.json（可能含 api_key / provider / base_url / 模型）。"""
+    path = user_config_path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def load_api_key() -> str:
     """返回最优先的 Key；没有则返回空串。"""
     env = os.environ.get(ENV_KEY, "").strip()
