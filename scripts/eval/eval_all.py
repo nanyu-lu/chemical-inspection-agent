@@ -21,6 +21,7 @@ import re
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
@@ -155,11 +156,42 @@ def run_open_frame(client, settings, row, img_path: Path, catalog) -> dict:
     return out
 
 
+def build_extra_specs(codes: list[str], catalog: list[tuple[str, str, str, str]]) -> list:
+    """按子项编号构造 SubItemSpec（用于评测时临时启用更多子项，不动生产配置）。"""
+    from chem_inspect.check_items import SubItemSpec
+
+    crit_doc = yaml.safe_load(
+        (ROOT / "config/baseline_criteria.yaml").read_text(encoding="utf-8"))
+    crit_by_sub = crit_doc.get("sub_items") or {}
+    name_by_sub = {sub: (item, item_name, sub_name)
+                   for item, item_name, sub, sub_name in catalog}
+    specs = []
+    for code in codes:
+        body = crit_by_sub.get(code)
+        if body is None:
+            raise SystemExit(f"{code} 在 baseline_criteria.yaml 里没有判据，无法启用")
+        item_code, item_name, sub_name = name_by_sub.get(code, ("", "", code))
+        specs.append(SubItemSpec(
+            item_code=item_code, item_name=item_name, group="",
+            sub_code=code, sub_name=str(body.get("name") or sub_name),
+            criteria=_flat(body.get("criteria")), boundary=_flat(body.get("boundary")),
+            observation=_flat(body.get("observation")), detection_mode="vl_closeup",
+            siblings=tuple(c for c in codes if c != code),
+        ))
+    return specs
+
+
+def _flat(value) -> str:
+    return " ".join(str(value or "").split())
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="全量评测（A 合并提问 / C 开放集）")
     ap.add_argument("--mode", choices=["batch", "open"], default="batch")
     ap.add_argument("--limit", type=int, default=0, help="只跑前 N 张（试点）")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--enable", default="", help="额外启用的子项，逗号分隔，如 1.4,2.4")
+    ap.add_argument("--tag", default="", help="输出文件后缀，避免覆盖已有结果")
     ap.add_argument("--use-clean", action=argparse.BooleanOptionalAction, default=True,
                     help="用去字版（默认），--no-use-clean 用原图")
     ap.add_argument("--splits", nargs="*", default=["train", "eval", "small", "neg", "smoke"])
@@ -169,10 +201,18 @@ def main() -> int:
     client = build_client(settings)
     pilot = load_pilot_check_items(ROOT / "config")
     catalog = load_catalog()
+    if args.enable:
+        extra = [c.strip() for c in args.enable.split(",") if c.strip()]
+        have = {s.sub_code for s in pilot.specs}
+        merged = list(pilot.specs) + [s for s in build_extra_specs(extra, catalog)
+                                      if s.sub_code not in have]
+        pilot = replace(pilot, specs=tuple(merged), max_calls_per_frame=len(merged) + 1)
+        print(f"临时启用 {len(merged)} 个子项：{[s.sub_code for s in merged]}")
 
     with (EVAL / "split.csv").open(encoding="utf-8-sig") as fh:
         rows = [r for r in csv.DictReader(fh) if r["split"] in args.splits]
-    out_csv = EVAL / f"results_{args.mode}.csv"
+    suffix = f"_{args.tag}" if args.tag else ""
+    out_csv = EVAL / f"results_{args.mode}{suffix}.csv"
     done: set[str] = set()
     if out_csv.exists():
         with out_csv.open(encoding="utf-8-sig") as fh:
@@ -210,11 +250,11 @@ def main() -> int:
                 print(f"  {i}/{len(rows)}  已用 {el/60:.0f} 分钟  预计还需 {eta:.0f} 分钟", flush=True)
     fh.close()
     print(f"完成 → {out_csv}")
-    summarize(args.mode, out_csv)
+    summarize(args.mode, out_csv, args.tag)
     return 0
 
 
-def summarize(mode: str, path: Path) -> None:
+def summarize(mode: str, path: Path, tag: str = "") -> None:
     with path.open(encoding="utf-8-sig") as fh:
         rows = list(csv.DictReader(fh))
     gt_pos = [r for r in rows if r["present_gt"] == "1" and r["sub_gt"]]
@@ -227,7 +267,8 @@ def summarize(mode: str, path: Path) -> None:
     fp = sum(1 for r in negs if (r["pred"] or "").strip())
     errs = sum(1 for r in rows if r["error"])
     total_hit = sum(v[1] for v in per_sub.values())
-    lines = [f"# 评测汇总（{mode}）", "",
+    suffix = f"_{tag}" if tag else ""
+    lines = [f"# 评测汇总（{mode}{suffix}）", "",
              f"- 样本 {len(rows)} 张：正样本 {len(gt_pos)}、负样本 {len(negs)}、失败 {errs}",
              (f"- 正样本命中 {total_hit}/{len(gt_pos)}"
               f"（{total_hit / max(len(gt_pos), 1) * 100:.1f}%）"),
@@ -237,7 +278,7 @@ def summarize(mode: str, path: Path) -> None:
     for sub in sorted(per_sub, key=lambda s: [int(x) for x in s.split(".")]):
         n, hit = per_sub[sub]
         lines.append(f"| {sub} | {n} | {hit} | {hit / n * 100:.0f}% |")
-    md = path.with_name(f"summary_{mode}.md")
+    md = path.with_name(f"summary_{mode}{suffix}.md")
     md.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines[:7]))
     print(f"→ {md}")
