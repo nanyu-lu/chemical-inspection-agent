@@ -17,9 +17,9 @@ dist/
 build/
 
 # --- runtime ---
-data/
-!data/.gitkeep
-logs/
+/data/
+!/data/.gitkeep
+/logs/
 
 # --- 第三方资料（体积大，不入库；测试图片已单独抽取）---
 assets/业主文档/
