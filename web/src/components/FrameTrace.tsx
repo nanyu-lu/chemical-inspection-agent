@@ -2,6 +2,18 @@ import { Collapse, Descriptions, Empty, Space, Tag, Timeline, Typography } from 
 import type { TraceStep } from '../types'
 
 const STEP_META: Record<string, { label: string; color: string }> = {
+  reference_case: { label: '命中已录入样本', color: 'green' },
+  catalog: { label: '人、机、料、环与画面重点', color: 'geekblue' },
+  catalog_candidates: { label: '目录子项分批筛查', color: 'blue' },
+  catalog_discovered_groups: { label: '开放检查补发现大类', color: 'blue' },
+  catalog_coverage: { label: '目录覆盖核对', color: 'blue' },
+  finding_origins: { label: '发现来源', color: 'cyan' },
+  public_selection: { label: '用户展示排序', color: 'purple' },
+  samples: { label: '参考样本', color: 'purple' },
+  open_inspection: { label: '开放识别', color: 'cyan' },
+  region_dispatch: { label: '原图裁剪计划', color: 'purple' },
+  region_inspection: { label: '原图局部复查', color: 'cyan' },
+  judge_conflict: { label: '首判与细查不一致', color: 'orange' },
   preprocess: { label: '预处理', color: 'gold' },
   quality_gate: { label: '质量门禁', color: 'orange' },
   prescreen: { label: '适用性预筛', color: 'geekblue' },
@@ -9,6 +21,7 @@ const STEP_META: Record<string, { label: string; color: string }> = {
   dispatch: { label: '判定调度', color: 'blue' },
   arbitrate: { label: '重复判定仲裁', color: 'volcano' },
   roi: { label: 'ROI 裁剪', color: 'purple' },
+  judge_error: { label: '子项判定失败', color: 'red' },
   judge: { label: '模型判定', color: 'green' },
   verify: { label: '二次确认', color: 'magenta' },
   meter: { label: 'OCR 读表', color: 'cyan' },
@@ -42,9 +55,108 @@ function CodeBlock({ text }: { text: string }) {
   )
 }
 
+function ModelPayload({ step }: { step: TraceStep }) {
+  const items = [
+    { key: 'prompt', label: '提示词', text: str(step.prompt) },
+    { key: 'response', label: '模型原始输出', text: str(step.response) },
+  ].filter((item) => item.text)
+  return items.length > 0 && <Collapse size="small" ghost items={items.map((item) => ({
+    key: item.key, label: item.label, children: <CodeBlock text={item.text} />,
+  }))} />
+}
+
 function StepBody({ step }: { step: TraceStep }) {
   const meta = STEP_META[step.step]
   const title = meta?.label ?? step.step
+
+  if (step.step === 'region_dispatch') {
+    return <Typography.Text>局部 {num(step.count) ?? 0} 处，其中分块 {num(step.tiles) ?? 0} 块</Typography.Text>
+  }
+
+  if (step.step === 'catalog_coverage') {
+    const pending = Array.isArray(step.missing) ? step.missing.join('、') : ''
+    const states: Record<string, string> = {
+      absent: '排除', not_applicable: '无适用对象', uncertain: '证据不足', hazard: '疑似异常',
+    }
+    return <div>
+      <Space size={6} wrap>
+        <Tag color="blue">{title}</Tag>
+        <Tag color={step.ok === false ? 'warning' : 'success'}>
+          已筛查 {num(step.checked) ?? 0} / {num(step.expected) ?? 0} 项
+        </Tag>
+        {step.scan_ok === false && <Tag color="warning">首轮观察未完整返回</Tag>}
+      </Space>
+      {pending && <Typography.Paragraph type="warning">未完成 {pending}</Typography.Paragraph>}
+      <Collapse size="small" ghost items={[{
+        key: 'status', label: '查看逐项状态',
+        children: <CodeBlock text={Object.entries(obj(step.statuses))
+          .map(([code, state]) => `${code} · ${states[String(state)] ?? state}`).join('\n')} />,
+      }]} />
+    </div>
+  }
+
+  if (step.step === 'finding_origins') {
+    const labels: Record<string, string> = {
+      catalog_match: '匹配小项', group_without_subitem: '有大类无匹配小项',
+      outside_catalog: '目录外维度', catalog_unresolved: '归类待核实',
+      catalog_incomplete: '目录检查未完成', open_failed: '开放检查失败',
+      insufficient_evidence: '照片证据不足', clear: '未见异常',
+    }
+    return <Space size={6} wrap>
+      <Tag color="cyan">{title}</Tag>
+      {Array.isArray(step.findings) && step.findings.map((item) => {
+        const row = obj(item)
+        return <Tag key={String(row.event_id)}>
+          {labels[str(row.origin)] ?? str(row.origin)} {str(row.group)} {str(row.sub)}
+        </Tag>
+      })}
+    </Space>
+  }
+
+  if (step.step === 'public_selection') {
+    const count = Array.isArray(step.selected) ? step.selected.length : 0
+    return <Space size={6} wrap>
+      <Tag color="purple">{title}</Tag>
+      <Typography.Text>展示 {count} 条 / 后台疑似 {num(step.hazards) ?? 0} 条，单图上限 {num(step.limit) ?? 5}</Typography.Text>
+    </Space>
+  }
+
+  if (step.step === 'judge_conflict') {
+    return <div>
+      <Tag color="orange">{title} · {str(step.sub)}</Tag>
+      <Typography.Text>保留首判，待人工核查</Typography.Text>
+      <CodeBlock text={JSON.stringify({ 首判: step.initial, 细查: step.detail }, null, 2)} />
+    </div>
+  }
+
+  if (['catalog', 'catalog_candidates', 'catalog_discovered_groups', 'samples', 'open_inspection', 'region_inspection'].includes(step.step)) {
+    const ids = step.groups ?? step.codes ?? step.refs
+    return (
+      <div>
+        <Space size={6} wrap>
+          <Tag color={meta?.color}>{title}</Tag>
+          {step.ok === false && <Tag color="error">未完成</Tag>}
+          {typeof step.text_count === 'number' && <Tag>文字 {step.text_count} 处</Tag>}
+          {Array.isArray(step.objects) && <Tag>定位 {step.objects.length} 处</Tag>}
+          {Array.isArray(step.region) && <Tag>原图区域 {step.region.join(', ')}</Tag>}
+          {Array.isArray(ids) && (ids.length ? ids.map((id) => <Tag key={String(id)}>{String(id)}</Tag>)
+            : <Typography.Text type="secondary">没有匹配项</Typography.Text>)}
+        </Space>
+        {step.step === 'catalog' && <Space size={6} wrap style={{ marginTop: 6 }}>
+          {Object.entries({ people: '人', equipment: '机', materials: '料', environment: '环' }).map(([key, label]) => {
+            const dimension = obj(obj(step.dimensions)[key])
+            const status = str(dimension.status)
+            if (!status) return null
+            const summary = status === 'visible' ? '可见' : status === 'not_visible' ? '未见' : '看不清'
+            return <Tag key={key}>{label} · {summary} {str(dimension.observation)}</Tag>
+          })}
+          {Array.isArray(step.focus_regions) && <Tag>画面重点 {step.focus_regions.length} 处</Tag>}
+        </Space>}
+        <CodeBlock text={str(step.error)} />
+        <ModelPayload step={step} />
+      </div>
+    )
+  }
 
   if (step.step === 'preprocess') {
     const q = obj(step.quality)
@@ -121,6 +233,7 @@ function StepBody({ step }: { step: TraceStep }) {
         ) : (
           <CodeBlock text={str(step.error)} />
         )}
+        <ModelPayload step={step} />
       </div>
     )
   }
@@ -190,6 +303,20 @@ function StepBody({ step }: { step: TraceStep }) {
     )
   }
 
+
+  if (step.step === 'judge_error') {
+    return (
+      <div>
+        <Space size={6} wrap>
+          <Tag color={meta?.color}>{title}</Tag>
+          <Tag>{str(step.sub)} {str(step.name)}</Tag>
+          <Tag>{str(step.model)}</Tag>
+        </Space>
+        <CodeBlock text={str(step.error)} />
+        <ModelPayload step={step} />
+      </div>
+    )
+  }
 
   if (step.step === 'judge') {
     const decision = obj(step.decision)

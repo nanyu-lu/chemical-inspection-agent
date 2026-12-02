@@ -37,3 +37,7 @@ deliverables/2026-*
 
 # 用户目录下的密钥文件
 config.json
+
+# --- 本地测试照片与助手工作记录 ---
+/测试文件夹集/
+/.workbuddy/

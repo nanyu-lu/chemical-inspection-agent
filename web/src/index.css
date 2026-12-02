@@ -36,7 +36,7 @@ body {
 
 .chat-shell {
   display: flex;
-  height: calc(100vh - 64px);
+  height: 100%;
   background: #fff;
 }
 
@@ -220,3 +220,133 @@ body {
 .verdict-normal {
   border-left-color: #52c41a;
 }
+
+/* Desktop workspace: quiet chrome, history sidebar and a centered conversation. */
+:root { color: #242424; background: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.ant-layout { background: #fff; }
+.app-shell { height: 100vh; overflow: hidden; }
+.app-shell > .ant-layout-header { flex-shrink: 0; }
+.app-workspace { min-height: 0; overflow: hidden; }
+.app-content { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.app-content > .page-flush { height: 100%; }
+.ant-layout-header { border-bottom: 1px solid #e9e9e9; height: 56px; line-height: 56px; }
+.app-nav { background: #f6f6f6 !important; border-right: 1px solid #e9e9e9; }
+.app-nav .ant-menu { background: transparent; padding: 16px 6px; border: 0 !important; }
+.app-nav .ant-menu-item { border-radius: 10px; }
+.app-nav .ant-menu-item-selected { background: #e7e7e7; color: #202123; }
+.chat-side { background: #fafafa; border-right: 1px solid #ededed; width: 220px; }
+.chat-side-head { padding: 18px 12px; }
+.chat-side-head .ant-btn-primary { background: #fff; color: #333; border-color: #ddd; box-shadow: none; }
+.chat-session { border-radius: 10px; }
+.chat-session.active { background: #eaeaea; border-color: transparent; }
+.chat-main-head { background: #fff; border-bottom: 0; padding: 20px 28px; }
+.chat-main-head .ant-tag { background: #f8f8f8; border: none; }
+.chat-scroll { padding: 28px max(24px, calc((100% - 840px) / 2)); }
+.chat-empty { display: flex; flex-direction: column; justify-content: center; min-height: 45vh; text-align: center; }
+.chat-bubble-ai { background: transparent; border: 0; box-shadow: none; }
+.chat-bubble-user { background: #f0f4f8; border: 0; }
+.chat-composer { border-top: 0; padding: 16px max(24px, calc((100% - 840px) / 2)) 18px; background: #fff; }
+.codex-composer { border: 1px solid #e5e5e5; border-radius: 26px; box-shadow: 0 3px 14px #00000006; padding: 12px 16px; }
+.codex-drop .ant-upload-drag { border: 0 !important; background: transparent !important; text-align: left; border-radius: 16px; }
+.codex-drop .ant-upload-btn { padding: 8px 0 !important; }
+.composer-placeholder { min-height: 70px; font-size: 18px; color: #a3a3a3; padding: 6px; }
+.composer-toolbar { display: flex; align-items: center; gap: 8px; padding-top: 10px; }
+.composer-toolbar > .ant-btn-circle { width: 38px; height: 38px; background: #2864cf; }
+.composer-point { width: 180px; }
+.composer-model { display: flex; align-items: center; margin-left: auto; max-width: 100%; }
+.composer-model-trigger.ant-btn { max-width: 208px; padding-inline: 8px; }
+.composer-model-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-arrow { flex: none; font-size: 10px; color: #687381; }
+.composer-model-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.composer-note { text-align: center; color: #999; font-size: 12px; margin-top: 10px; }
+.composer-previews { display: flex; flex-wrap: wrap; gap: 10px; }
+.composer-preview { position: relative; display: flex; align-items: center; gap: 8px; border: 1px solid #eee; border-radius: 14px; padding: 7px; background: #fafafa; max-width: 230px; }
+.composer-preview img { width: 58px; height: 58px; object-fit: cover; border-radius: 9px; }
+.composer-preview span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px; }
+.settings-page { max-width: 760px; padding: 24px 20px; margin: 0 auto; }
+.settings-page .ant-input, .settings-page .ant-input-affix-wrapper { border-radius: 10px; padding: 9px 12px; }
+.settings-page .ant-input-affix-wrapper .ant-input { padding: 0; }
+@media (max-width: 1000px) { .chat-side { width: 175px; } .composer-point { width: 125px; } }
+@media (max-width: 760px) { .app-nav { flex: 0 0 120px !important; min-width: 120px !important; max-width: 120px !important; width: 120px !important; } .chat-side { display: none; } .chat-scroll, .chat-composer { padding-inline: 12px; } .composer-toolbar { flex-wrap: wrap; } }
+.chat-scroll { background: #fff; min-height: 0; }
+.chat-composer { flex-shrink: 0; }
+.codex-composer .codex-drop { display: block; height: auto !important; }
+.codex-composer .codex-drop .ant-upload-drag { height: auto !important; }
+.chat-bubble-user > .ant-space { display: flex; }
+.chat-bubble-user .ant-typography { color: #787878; }
+.chat-bubble-user > .ant-image { display: block; }
+
+.conversation-text { white-space: pre-wrap; overflow-wrap: anywhere; color: #242424; }
+.inspection-photo { position: relative; width: fit-content; }
+.inspection-photo .ant-image { display: block; }
+.inspection-region { position: absolute; border: 2px solid #1677ff; box-sizing: border-box; pointer-events: none; }
+.chat-session-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+.chat-activity {
+  color: #626c76;
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+.chat-activity[role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+
+
+.chat-session-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+  padding-right: 6px;
+  border-radius: 10px;
+}
+
+.chat-session-row:hover,
+.chat-session-row:focus-within { background: #f0f2f5; }
+.chat-session-row.active { background: #eaeaea; }
+
+.chat-session-row .chat-session {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  background: transparent;
+}
+
+.chat-session-pin { color: #687381; font-size: 12px; }
+.chat-session-more { opacity: 0; }
+.chat-session-row:hover .chat-session-more,
+.chat-session-row:focus-within .chat-session-more,
+.chat-session-more.ant-dropdown-open { opacity: 1; }
+
+.live-diagnostics {
+  margin-block: 8px 16px;
+  padding: 12px;
+  border: 1px solid #e5e9ef;
+  border-radius: 8px;
+  background: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.chat-main { position: relative; }
+.chat-drop-highlight {
+  position: absolute;
+  inset: 8px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border: 2px dashed #2864cf;
+  border-radius: 18px;
+  background: rgba(219, 234, 254, .89);
+  color: #174898;
+  font-size: 20px;
+  font-weight: 600;
+}
+.composer-toolbar > .ant-btn-circle { margin-inline-start: auto; }
+.composer-model + .ant-btn-circle { margin-inline-start: 0; }

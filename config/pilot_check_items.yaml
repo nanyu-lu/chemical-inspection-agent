@@ -1,34 +1,156 @@
-# 45 项·第一批试点（接入 agent 用）
-# 只启用已有判据且已有离线基线的 2 项 / 9 个子项。
-# 其余 43 项仍 enabled: false，不参与线上判定。
-version: "2026-11-13.pilot.2"
+# 45 项试点：有判据 + ≥5 张图的子项全开（2026-11-20）
+# 草稿判据已合并进 baseline_criteria.yaml，逐批验证后再精简
+version: 2026-11-20.pilot.3
 enabled: true
-prompt_version: "pilot-v1"
+prompt_version: pilot-v1
 criteria_ref: config/baseline_criteria.yaml
-
-# 单帧最多调用 10 次 = 1 次适用性预筛 + 9 个子项各 1 次；
-# 超过则启动时报错，避免成本失控。
-max_calls_per_frame: 10
+max_calls_per_frame: 64
 concurrency: 4
-
-# 预筛：先判断画面里有没有这类设备，没有就整类跳过（避免对着管道硬找法兰螺栓、
-# 避免把法兰缺陷记到画面里根本不存在的防爆电气名下）。
 prescreen: true
-# 仲裁：bbox 重合 → 视为同一处缺陷，只留置信最高的一条。
-# 判重双判据：IoU≥dedupe_iou 或 小框包含度≥dedupe_contain（兜住大框套小框）
 dedupe_iou: 0.5
 dedupe_contain: 0.7
-
 items:
-  - code: CI-06          # 法兰
-    # 预筛锚点：只有这些可见特征出现在画面里，才继续问 CI-06 的子项
-    anchor: 法兰（两片法兰对接的圆盘、周向一圈螺栓螺母、法兰接缝与密封面）
-    sub_items: ["6.11", "6.13", "6.9"]
-  - code: CI-11          # 防爆电气设备
-    anchor: 防爆电气（防爆接线盒、防爆格兰头、防爆灯、防爆开关、EX 铭牌）
-    sub_items: ["11.1", "11.3", "11.4", "11.6", "11.7", "11.8"]
+- code: CI-01
+  anchor: 安全阀
+  sub_items:
+  - '1.4'
+- code: CI-02
+  anchor: 爆破片
+  sub_items:
+  - '2.2'
+  - '2.4'
+  - '2.13'
+- code: CI-03
+  anchor: 安全阀与爆破片安全
+  sub_items:
+  - '3.6'
+- code: CI-04
+  anchor: 泄压人孔
+  sub_items:
+  - '4.1'
+- code: CI-05
+  anchor: 呼吸阀
+  sub_items:
+  - '5.8'
+- code: CI-06
+  anchor: 法兰（两片法兰对接的圆盘、周向一圈螺栓螺母、法兰接缝与密封面）
+  sub_items:
+  - '6.7'
+  - '6.9'
+  - '6.11'
+  - '6.13'
+- code: CI-07
+  anchor: 工业管道（压力管道
+  sub_items:
+  - '7.3'
+  - '7.5'
+  - '7.11'
+  - '7.15'
+- code: CI-08
+  anchor: 管道支承件
+  sub_items:
+  - '8.13'
+- code: CI-10
+  anchor: 静电接地
+  sub_items:
+  - '10.7'
+  - '10.11'
+- code: CI-11
+  anchor: 防爆电气（防爆接线盒、防爆格兰头、防爆灯、防爆开关、EX 铭牌）
+  sub_items:
+  - '11.1'
+  - '11.2'
+  - '11.3'
+  - '11.4'
+  - '11.5'
+  - '11.7'
+  - '11.17'
+- code: CI-13
+  anchor: 围堰防火堤
+  sub_items:
+  - '13.6'
+- code: CI-14
+  anchor: 固定式可燃有毒气体城或装卸站台）
+  sub_items:
+  - '14.2'
+- code: CI-15
+  anchor: 紧急切断阀
+  sub_items:
+  - '15.3'
+- code: CI-17
+  anchor: 压力表
+  sub_items:
+  - '17.5'
+  - '17.7'
+  - '17.12'
+  - '17.15'
+- code: CI-19
+  anchor: 装卸作业
+  sub_items:
+  - '19.2'
+  - '19.10'
+- code: CI-23
+  anchor: 反应釜
+  sub_items:
+  - '23.7'
+- code: CI-24
+  anchor: 配电（控制）箱、柜
+  sub_items:
+  - '24.4'
+  - '24.7'
+  - '24.26'
+  - '24.42'
+- code: CI-25
+  anchor: 配电室
+  sub_items:
+  - '25.1'
+  - '25.8'
+  - '25.9'
+- code: CI-26
+  anchor: 电缆布设
+  sub_items:
+  - '26.3'
+- code: CI-27
+  anchor: 电动工具/移动电器设备
+  sub_items:
+  - '27.2'
+  - '27.3'
+- code: CI-29
+  anchor: 机械设备
+  sub_items:
+  - '29.1'
+  - '29.3'
+  - '29.4'
+  - '29.8'
+  - '29.11'
+- code: CI-33
+  anchor: 高处作业
+  sub_items:
+  - '33.1'
+  - '33.5'
+  - '33.10'
+  - '33.17'
+  - '33.18'
+- code: CI-34
+  anchor: 吊装作业
+  sub_items:
+  - '34.8'
+  - '34.32'
+- code: CI-36
+  anchor: 钢结构安装
+  sub_items:
+  - '36.5'
+  - '36.6'
+- code: CI-38
+  anchor: 气瓶
+  sub_items:
+  - '38.1'
+  - '38.22'
+  - '38.33'
+- code: CI-39
+  anchor: 施工电梯
+  sub_items:
+  - '39.26'
+note: '试点只做“带标注确认能力”的线上化，不是 45 项全量。 提示词不注入点位上下文（基线显示点位上下文会增加误报）， 并明确“图片可能带人工标注/水印，不要依赖标注”。
 
-note: >
-  试点只做“带标注确认能力”的线上化，不是 45 项全量。
-  提示词不注入点位上下文（基线显示点位上下文会增加误报），
-  并明确“图片可能带人工标注/水印，不要依赖标注”。
+  '

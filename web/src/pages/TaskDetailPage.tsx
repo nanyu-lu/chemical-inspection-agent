@@ -1,13 +1,12 @@
+import { localTime } from '../localTime'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   Alert,
   Badge,
-  Button,
   Card,
   Col,
   Descriptions,
-  Drawer,
   Empty,
   Image,
   Progress,
@@ -18,8 +17,8 @@ import {
   Typography,
 } from 'antd'
 import { api } from '../api'
-import FrameTrace from '../components/FrameTrace'
-import type { TaskDetail, TaskFrame } from '../types'
+import { LiveDiagnostics, useDiagnosticsAccess } from '../components/InspectionRecord'
+import type { TaskDetail } from '../types'
 
 const STATUS_TEXT: Record<string, string> = {
   pending: '排队中',
@@ -32,7 +31,7 @@ export default function TaskDetailPage() {
   const { taskId = '' } = useParams()
   const [task, setTask] = useState<TaskDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [traceFrame, setTraceFrame] = useState<TaskFrame | null>(null)
+  const diagnosticsUnlocked = useDiagnosticsAccess()
 
   const load = useCallback(async () => {
     try {
@@ -88,7 +87,7 @@ export default function TaskDetailPage() {
           <Descriptions.Item label="点位">{task.point_id}</Descriptions.Item>
           <Descriptions.Item label="来源">{task.source}</Descriptions.Item>
           <Descriptions.Item label="识别隐患">{hazards} 条</Descriptions.Item>
-          <Descriptions.Item label="创建时间">{task.created_at}</Descriptions.Item>
+          <Descriptions.Item label="创建时间">{localTime(task.created_at)}</Descriptions.Item>
         </Descriptions>
         <Progress
           percent={task.total_frames ? Math.round((task.done_frames / task.total_frames) * 100) : 0}
@@ -106,6 +105,7 @@ export default function TaskDetailPage() {
             const events = frame.events ?? (frame.event ? [frame.event] : [])
             const hazardEvents = events.filter((event) => event.is_hazard)
             const primary = hazardEvents[0] ?? events[0]
+            const finished = frame.status === 'done' || frame.status === 'failed'
             return (
               <Col key={frame.frame_id} xs={24} sm={12} lg={8} xl={6}>
                 <Card
@@ -116,7 +116,7 @@ export default function TaskDetailPage() {
                       text={frame.status === 'done' ? '已识别' : frame.status === 'failed' ? '失败' : '处理中'}
                     />
                   }
-                  extra={
+                  extra={finished && (
                     hazardEvents.length ? (
                       <Space size={2} wrap>
                         {hazardEvents.map((event) => (
@@ -126,9 +126,11 @@ export default function TaskDetailPage() {
                         ))}
                       </Space>
                     ) : primary ? (
-                      <Tag color="green">未见隐患</Tag>
+                      <Tag color={events.some((event) => event.need_manual_review || event.degraded) ? 'warning' : 'green'}>
+                        {events.some((event) => event.need_manual_review || event.degraded) ? '待核实' : '未见隐患'}
+                      </Tag>
                     ) : null
-                  }
+                  )}
                 >
                   {frame.url ? (
                     <Image
@@ -141,39 +143,38 @@ export default function TaskDetailPage() {
                     <div style={{ height: 150, background: '#f0f0f0', borderRadius: 4 }} />
                   )}
 
-                  {hazardEvents.length ? (
+                  {finished && (hazardEvents.length ? (
                     <Space direction="vertical" size={8} style={{ marginTop: 8 }}>
                       {hazardEvents.map((event) => (
                         <Space key={event.event_id} direction="vertical" size={4}>
                           <Space size={4} wrap>
                             <Tag color="geekblue">{event.check_item_name ?? event.hazard_type}</Tag>
-                            <Tag color="orange">{event.level ?? '未定级'}</Tag>
-                            <Tag color="red">
+                            {diagnosticsUnlocked && <Tag color="orange">{event.level ?? '未定级'}</Tag>}
+                            {diagnosticsUnlocked && event.confidence !== undefined && <Tag color="red">
                               隐患置信 {(event.confidence * 100).toFixed(0)}%（模型自评）
-                            </Tag>
-                            {event.sop_pending && <Tag color="warning">判据待确认</Tag>}
+                            </Tag>}
+                            {diagnosticsUnlocked && event.sop_pending && <Tag color="warning">判据待确认</Tag>}
                           </Space>
+                          {!diagnosticsUnlocked && event.evidence_url && <Image src={event.evidence_url} width={120} alt="问题图片" />}
                           <Typography.Paragraph
                             style={{ marginBottom: 0, fontSize: 12 }}
                             ellipsis={{ rows: 3 }}
                           >
                             {event.reason}
                           </Typography.Paragraph>
-                          <Link to={`/board?event=${event.event_id}`}>去复核 →</Link>
+                          {diagnosticsUnlocked && <Link to={`/board?event=${event.event_id}`}>去复核 →</Link>}
                         </Space>
                       ))}
                     </Space>
                   ) : (
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {frame.error ?? primary?.reason ?? '本次未发现检查项内隐患'}
+                      {frame.error ?? primary?.reason ?? '本帧没有产生结论'}
                     </Typography.Text>
-                  )}
+                  ))}
 
-                  <div style={{ marginTop: 8, textAlign: 'right' }}>
-                    <Button size="small" type="link" onClick={() => setTraceFrame(frame)}>
-                      运行链路（{frame.trace?.length ?? 0} 步）→
-                    </Button>
-                  </div>
+                  {diagnosticsUnlocked && (
+                    <LiveDiagnostics frameId={frame.frame_id} status={frame.status} />
+                  )}
                 </Card>
               </Col>
             )
@@ -181,22 +182,6 @@ export default function TaskDetailPage() {
         </Row>
       )}
 
-      <Drawer
-        title={`运行链路 · 帧 ${traceFrame?.frame_id.slice(0, 8) ?? ''}`}
-        width={760}
-        open={Boolean(traceFrame)}
-        onClose={() => setTraceFrame(null)}
-        destroyOnClose
-      >
-        {traceFrame?.url && (
-          <Image
-            src={traceFrame.url}
-            width="100%"
-            style={{ maxHeight: 240, objectFit: 'contain', marginBottom: 12 }}
-          />
-        )}
-        <FrameTrace trace={traceFrame?.trace} />
-      </Drawer>
     </>
   )
 }

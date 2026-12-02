@@ -116,8 +116,10 @@ class Settings(BaseSettings):
         path = self.data_dir / "api-settings.json"
         if path.exists():
             saved = json.loads(path.read_text(encoding="utf-8"))
-            allowed = {"maas_api_key", "maas_base_url", "maas_vision_model",
-                       "maas_ocr_model", "verify_model", "verify_enabled"}
+            allowed = {"llm_provider", "maas_api_key", "maas_base_url", "maas_vision_model",
+                       "maas_ocr_model", "verify_model", "verify_enabled", "opencode_base_url",
+                       "opencode_api_key", "opencode_vision_model", "opencode_ocr_model",
+                       "opencode_verify_model"}
             for name in allowed & saved.keys():
                 setattr(self, name, saved[name])
 

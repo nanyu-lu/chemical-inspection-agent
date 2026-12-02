@@ -66,20 +66,21 @@ export interface HazardEvent {
   sub_item_code?: string | null
   check_item_name?: string | null
   detection_mode?: string | null
+  source?: 'reference_case' | 'inspection'
   is_hazard: boolean
-  level: string | null
-  confidence: number
+  level?: string | null
+  confidence?: number
   reason: string
-  sop_ref: string | null
-  sop_pending: boolean
-  action: string | null
+  sop_ref?: string | null
+  sop_pending?: boolean
+  action?: string | null
   status: EventStatus
   need_manual_review: boolean
   degraded: boolean
-  duplicate_of: string | null
+  duplicate_of?: string | null
   evidence_url: string | null
-  detections: Detection[]
-  engine: { model_id: string; prompt_version: string; rule_version: string }
+  detections?: Detection[]
+  engine?: { model_id: string; prompt_version: string; rule_version: string }
   created_at: string
 }
 
@@ -89,6 +90,8 @@ export interface TraceStep {
 }
 
 export interface TaskFrame {
+  region?: [number, number, number, number] | null
+  model?: string | null
   frame_id: string
   status: string
   error: string | null
@@ -98,7 +101,6 @@ export interface TaskFrame {
   captured_at: string
   event: HazardEvent | null
   events?: HazardEvent[]
-  trace?: TraceStep[]
 }
 
 export interface TaskSummary {
@@ -159,3 +161,33 @@ export const REJECT_REASONS: { value: string; label: string }[] = [
   { value: 'already_handled', label: '已整改 / 已闭环' },
   { value: 'other', label: '其他（请备注）' },
 ]
+
+export interface APISettings {
+  base_url: string
+  has_key: boolean
+  vision_model: string
+  ocr_model: string
+  verify_model: string
+  verify_enabled: boolean
+}
+export type APISettingsInput = Omit<APISettings, 'has_key'> & { api_key?: string }
+
+export interface ConversationSummary {
+  id: string
+  title: string
+  pinned?: boolean
+}
+
+export interface ConversationMessage {
+  id: number
+  text: string
+  reply: string
+  scope: string
+  reference: string | null
+  attachments: string[]
+  task: TaskDetail | null
+}
+
+export interface Conversation extends ConversationSummary {
+  messages: ConversationMessage[]
+}

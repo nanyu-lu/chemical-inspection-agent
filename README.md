@@ -287,3 +287,9 @@ choco install innosetup -y
 普通用户可在对话巡检和巡检任务中查看巡检状态及最终结论。部署人员可在运行后端的操作系统账号下，用项目虚拟环境执行 `python -m chem_inspect.api.diagnostics`，为实际运行的数据目录设置诊断密码。密码以哈希形式保存在该数据目录的 `diagnostics-password` 中。重启应用后，在「设置 → 管理员诊断」解锁，即可在每帧结果旁自动查看完整记录，运行时逐条更新。每次解锁有效期为 30 分钟，也可以在设置中主动锁定。数据目录及服务端文件的访问由部署主机的操作系统权限控制。
 
 本机桌面版可在「设置 → 管理员诊断 → 设置管理员密码」首次配置，即时生效。请由部署人员在交付前完成初始化。macOS 桌面版也可用 `CHEM_INSPECT_HOME="$HOME/Library/Application Support/ChemInspect" .venv/bin/python -m chem_inspect.api.diagnostics` 配置。
+
+### 全目录巡检与参考样本
+
+对话整图巡检和内部图片任务通过完整目录召回相关大项及候选子项。模型提取当前图像中的文字，后加图注可遮挡，现场文字保留。候选子项分别核查，并在同一检查范围内补充开放识别。目录和历史样本用于辅助识别，结论以当前待检图的可见证据为准。平台指定子项接口继续使用原有同步协议。
+
+批量导入时，运行 `python -m chem_inspect.sample_library <批次目录>`。目录可按「第一批」「第二批」等组织，支持现有 `index.csv`、`labels.csv`、`mask_report.csv` 和 `sample_ocr.json`。索引保存在运行数据目录，引用原样本路径。macOS 桌面版导入时使用 `CHEM_INSPECT_HOME="$HOME/Library/Application Support/ChemInspect"`。更新样本后重新生成索引即可供新任务使用。专家在看板确认的问题和明确驳回为误报的案例也会进入后续检索。

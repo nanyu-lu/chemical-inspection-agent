@@ -10,10 +10,11 @@ import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
+from itertools import count
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,11 +24,21 @@ from sqlalchemy import select
 from ..contracts import ReviewAction
 from ..db import Event, Frame, Review, Task, init_db, session_scope
 from ..imaging import load_image
-from ..service import AppContext, build_context, export_rows, refresh_task, stats
+from ..service import (
+    AppContext,
+    build_context,
+    export_rows,
+    inspection_details,
+    public_event_reason,
+    public_hazards,
+    refresh_task,
+    stats,
+)
 from ..settings import Settings, get_settings
 from ..storage import sha256_bytes
 from ..worker import FrameWorker
 from .detect import register_detect_routes
+from .diagnostics import DiagnosticsAccess, read_trace
 
 log = logging.getLogger("chem_inspect.api")
 
@@ -52,8 +63,9 @@ def _web(ctx: AppContext, uri: str | None) -> str | None:
         return None
 
 
-def event_dict(e: Event, ctx: AppContext) -> dict[str, Any]:
-    return {
+def event_dict(e: Event, ctx: AppContext, *, admin: bool = False) -> dict[str, Any]:
+    inspection = inspection_details(e)
+    data = {
         "event_id": e.event_id,
         "task_id": e.task_id,
         "point_id": e.point_id,
@@ -63,9 +75,10 @@ def event_dict(e: Event, ctx: AppContext) -> dict[str, Any]:
         "check_item_name": e.check_item_name,
         "detection_mode": e.detection_mode,
         "is_hazard": e.is_hazard,
+        "source": "reference_case" if e.detection_mode == "reference_case" else "inspection",
         "level": e.level,
         "confidence": round(e.confidence, 3),
-        "reason": e.reason,
+        "reason": public_event_reason(e.reason),
         "sop_ref": e.sop_ref,
         "sop_pending": e.sop_ref is None,
         "action": e.action,
@@ -83,6 +96,28 @@ def event_dict(e: Event, ctx: AppContext) -> dict[str, Any]:
         "created_at": _iso(e.created_at),
     }
 
+    if admin:
+        if inspection:
+            data["inspection"] = inspection.model_dump()
+    else:
+        for key in ("level", "confidence", "sop_ref", "sop_pending", "action", "detections",
+                    "engine", "detection_mode", "duplicate_of"):
+            data.pop(key)
+        reason = data["reason"]
+        for prefix in ("[判据条款待专家确认] ", "[不可判定] "):
+            reason = reason.removeprefix(prefix)
+        if reason.startswith(("[低置信未发现", "[置信度低于阈值")):
+            reason = "图中证据不足，暂无法确认该问题。"
+        reason = reason.split("；二次确认通过（", 1)[0].split("；复核意见：", 1)[0]
+        if e.is_hazard and inspection and inspection.evidence:
+            data["check_item_name"] = inspection.title or data["check_item_name"]
+            reason = public_event_reason(inspection.evidence)
+        if e.is_hazard and inspection and (not inspection.evidence.strip() or not e.evidence_uri):
+            data.update(is_hazard=False, hazard_type=None, check_item_name="待核实", need_manual_review=True)
+            reason = "照片中的可见证据不足，请核实。"
+        data["reason"] = reason
+    return data
+
 
 def task_dict(t: Task) -> dict[str, Any]:
     return {
@@ -99,27 +134,85 @@ def task_dict(t: Task) -> dict[str, Any]:
     }
 
 
-def frame_dict(f: Frame, events: list[Event], ctx: AppContext) -> dict[str, Any]:
-    # 兼容旧前端：event 取第一条隐患（没有隐患则取第一条结论）；events 保留全部。
-    primary = next((e for e in events if e.is_hazard), events[0] if events else None)
-    trace: list[dict[str, Any]] = []
-    if getattr(f, "trace_json", None):
-        try:
-            trace = json.loads(f.trace_json)
-        except (TypeError, ValueError):
-            trace = []
+def frame_dict(f: Frame, events: list[Event], ctx: AppContext, *, admin: bool = False) -> dict[str, Any]:
+    if not admin:
+        hazards = public_hazards(events, ctx.rules)
+        notices = [e for e in events if not e.is_hazard]
+        if not hazards:
+            unverified = next((e for e in events if e.is_hazard), None)
+            if unverified is not None:
+                notices.insert(0, unverified)
+        events = hazards + notices
+    rendered = [event_dict(event, ctx, admin=admin) for event in events]
+    primary = next((event for event in rendered if event["is_hazard"]), rendered[0] if rendered else None)
     return {
         "frame_id": f.id,
+        "model": f.requested_model if admin else None,
+        "region": json.loads(f.inspection_scope)["region"] if f.inspection_scope else None,
         "status": f.status,
-        "error": f.error,
+        "error": "巡检未能完整执行，请人工核实" if f.error else None,
         "url": _web(ctx, f.uri),
         "width": f.width,
         "height": f.height,
         "captured_at": _iso(f.captured_at),
-        "event": event_dict(primary, ctx) if primary else None,
-        "events": [event_dict(e, ctx) for e in events],
-        "trace": trace,
+        "event": primary,
+        "events": rendered,
     }
+
+
+def task_detail(s, task_id: str, ctx: AppContext, *, admin: bool = False) -> dict[str, Any]:
+    task = s.get(Task, task_id)
+    if task is None:
+        raise HTTPException(404, "任务不存在")
+    frames = (
+        s.execute(
+            select(Frame).where(Frame.task_id == task_id).order_by(Frame.received_at)
+        )
+        .scalars()
+        .all()
+    )
+    events = s.execute(select(Event).where(Event.task_id == task_id)).scalars().all()
+    by_frame: dict[str, list[Event]] = {}
+    for event in events:
+        by_frame.setdefault(event.frame_id, []).append(event)
+    return {
+        **task_dict(task),
+        "frames": [frame_dict(f, by_frame.get(f.id, []), ctx, admin=admin) for f in frames],
+    }
+
+
+def public_event_page(s, stmt, ctx: AppContext, limit: int, offset: int) -> list[Event]:
+    """Apply the single-frame visibility rule before paginating the public board."""
+    result = []
+    visible: dict[str, set[str]] = {}
+    size = max(100, limit)
+    for start in count(0, size):
+        page = s.scalars(stmt.limit(size).offset(start)).all()
+        if not page:
+            break
+        new_frames = {event.frame_id for event in page if event.is_hazard} - visible.keys()
+        if new_frames:
+            by_frame: dict[str, list[Event]] = {frame_id: [] for frame_id in new_frames}
+            for event in s.scalars(select(Event).where(
+                Event.frame_id.in_(new_frames), Event.is_hazard.is_(True)
+            )):
+                by_frame[event.frame_id].append(event)
+            visible.update({
+                frame_id: {event.event_id for event in public_hazards(events, ctx.rules)}
+                for frame_id, events in by_frame.items()
+            })
+        for event in page:
+            if event.is_hazard and event.event_id not in visible[event.frame_id]:
+                continue
+            if offset:
+                offset -= 1
+                continue
+            result.append(event)
+            if len(result) == limit:
+                return result
+        if len(page) < size:
+            break
+    return result
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -162,11 +255,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.mount("/files", StaticFiles(directory=str(st.data_dir / "blobs")), name="files")
 
+    @app.middleware("http")
+    async def prevent_diagnostics_caching(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith((
+            "/api/v1/events", "/api/v1/tasks", "/api/v1/conversations", "/api/v1/export",
+        )):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     def ctx_of(request: Request) -> AppContext:
-        return request.app.state.ctx
+        return request.app.state.ctx.snapshot()
 
     # 玄创平台第三方算法协议（POST /detect_single），与内部 45 项接口并存
     register_detect_routes(app)
+    from .conversation import register_conversations
+
+    diagnostics = DiagnosticsAccess(st.data_dir / "diagnostics-password")
+    register_conversations(app, task_detail, diagnostics.allowed)
+    from .runtime import register_runtime_routes
+    register_runtime_routes(app)
+    diagnostics.register(app)
 
     # ---------------------------------------------------------------- 基础
 
@@ -257,40 +366,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def get_task(task_id: str, request: Request) -> dict[str, Any]:
         ctx = ctx_of(request)
         with session_scope() as s:
-            task = s.get(Task, task_id)
-            if task is None:
-                raise HTTPException(404, "任务不存在")
-            frames = (
-                s.execute(
-                    select(Frame).where(Frame.task_id == task_id).order_by(Frame.received_at)
-                )
-                .scalars()
-                .all()
-            )
-            events = s.execute(select(Event).where(Event.task_id == task_id)).scalars().all()
-            by_frame: dict[str, list[Event]] = {}
-            for event in events:
-                by_frame.setdefault(event.frame_id, []).append(event)
-            return {
-                **task_dict(task),
-                "frames": [frame_dict(f, by_frame.get(f.id, []), ctx) for f in frames],
-            }
+            return task_detail(s, task_id, ctx, admin=diagnostics.allowed(request))
 
     # ---------------------------------------------------------------- 运行链路
 
     @app.get("/api/v1/frames/{frame_id}/trace")
-    def get_frame_trace(frame_id: str) -> dict[str, Any]:
-        """单帧完整运行链路（思考链）：预处理 → 每个子项 prompt/响应/裁决 → 复核 → 联网。"""
+    def get_frame_trace(frame_id: str, request: Request, response: Response) -> dict[str, Any]:
+        if not diagnostics.allowed(request):
+            raise HTTPException(403, "请先解锁管理员诊断")
+        response.headers["Cache-Control"] = "no-store"
         with session_scope() as s:
             frame = s.get(Frame, frame_id)
             if frame is None:
                 raise HTTPException(404, "帧不存在")
-            trace: list[dict[str, Any]] = []
-            if getattr(frame, "trace_json", None):
-                try:
-                    trace = json.loads(frame.trace_json)
-                except (TypeError, ValueError):
-                    trace = []
+            trace = read_trace(frame.trace_json)
             return {
                 "frame_id": frame.id,
                 "task_id": frame.task_id,
@@ -306,9 +395,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def upload_frames(
         task_id: str,
         request: Request,
+        model: str | None = Form(default=None, min_length=1, max_length=200),
         files: list[UploadFile] = File(...),  # noqa: B008 - FastAPI 标准写法
     ) -> dict[str, Any]:
         ctx = ctx_of(request)
+        selected_model = (model or ctx.model).strip()
+        if not selected_model:
+            raise HTTPException(400, "模型名称不能为空")
         if not files:
             raise HTTPException(400, "没有收到文件")
         saved: list[dict[str, Any]] = []
@@ -340,7 +433,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     continue
 
                 frame = Frame(
-                    task_id=task_id, uri="", sha256=digest, width=img.width, height=img.height
+                    task_id=task_id, uri="", sha256=digest, width=img.width, height=img.height,
+                    requested_model=selected_model
                 )
                 s.add(frame)
                 s.flush()
@@ -371,10 +465,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             stmt = stmt.where(Event.status == status)
         if only_hazard:
             stmt = stmt.where(Event.is_hazard.is_(True))
-        stmt = stmt.order_by(Event.created_at.desc()).limit(limit).offset(offset)
+        stmt = stmt.order_by(Event.created_at.desc(), Event.event_id.desc())
+        admin = diagnostics.allowed(request)
         with session_scope() as s:
-            rows = s.execute(stmt).scalars().all()
-            return {"total": len(rows), "items": [event_dict(e, ctx) for e in rows]}
+            rows = (s.scalars(stmt.limit(limit).offset(offset)).all() if admin
+                    else public_event_page(s, stmt, ctx, limit, offset))
+            return {"total": len(rows), "items": [event_dict(e, ctx, admin=admin) for e in rows]}
 
     @app.get("/api/v1/events/{event_id}")
     def get_event(event_id: str, request: Request) -> dict[str, Any]:
@@ -383,6 +479,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             event = s.get(Event, event_id)
             if event is None:
                 raise HTTPException(404, "事件不存在")
+            if not diagnostics.allowed(request):
+                if event.is_hazard:
+                    siblings = s.scalars(select(Event).where(
+                        Event.frame_id == event.frame_id, Event.is_hazard.is_(True)
+                    )).all()
+                    if event not in public_hazards(siblings, ctx.rules):
+                        raise HTTPException(404, "事件不存在")
+                return {**event_dict(event, ctx), "reviews": []}
             reviews = (
                 s.execute(
                     select(Review).where(Review.event_id == event_id).order_by(Review.created_at)
@@ -391,7 +495,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 .all()
             )
             return {
-                **event_dict(event, ctx),
+                **event_dict(event, ctx, admin=True),
                 "reviews": [
                     {
                         "action": r.action,
@@ -405,7 +509,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             }
 
     @app.post("/api/v1/events/{event_id}/review")
-    def review_event(event_id: str, body: ReviewAction) -> dict[str, Any]:
+    def review_event(event_id: str, body: ReviewAction, request: Request) -> dict[str, Any]:
+        if not diagnostics.allowed(request):
+            raise HTTPException(403, "请先解锁管理员诊断")
         if body.event_id != event_id:
             raise HTTPException(400, "路径与请求体的 event_id 不一致")
         with session_scope() as s:
@@ -436,7 +542,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return stats(s)
 
     @app.get("/api/v1/export/events.csv")
-    def export_events(limit: int = Query(5000, ge=1, le=50000)) -> StreamingResponse:
+    def export_events(request: Request, limit: int = Query(5000, ge=1, le=50000)) -> StreamingResponse:
+        if not diagnostics.allowed(request):
+            raise HTTPException(403, "请先解锁管理员诊断")
         with session_scope() as s:
             rows = export_rows(s, limit=limit)
         header = list(rows[0].keys()) if rows else ["事件ID"]

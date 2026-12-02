@@ -1,3 +1,4 @@
+import { localTime } from '../localTime'
 import { useCallback, useEffect, useState } from 'react'
 import {
   App as AntApp,
@@ -19,6 +20,7 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api'
+import { useDiagnosticsAccess } from '../components/InspectionRecord'
 import type { EventQuery } from '../api'
 import type { AppConfig, EventDetail, HazardEvent } from '../types'
 import { REJECT_REASONS } from '../types'
@@ -37,6 +39,7 @@ const LEVEL_COLOR: Record<string, string> = {
 
 export default function BoardPage() {
   const { message } = AntApp.useApp()
+  const admin = useDiagnosticsAccess()
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [items, setItems] = useState<HazardEvent[]>([])
   const [loading, setLoading] = useState(false)
@@ -59,7 +62,7 @@ export default function BoardPage() {
 
   useEffect(() => {
     void load()
-  }, [load])
+  }, [load, admin])
 
   useEffect(() => {
     api.config().then(setConfig).catch(() => undefined)
@@ -116,7 +119,7 @@ export default function BoardPage() {
     }
   }
 
-  const columns: ColumnsType<HazardEvent> = [
+  const adminColumns: ColumnsType<HazardEvent> = [
     {
       title: '证据',
       dataIndex: 'evidence_url',
@@ -183,7 +186,7 @@ export default function BoardPage() {
         <Tag color={STATUS[s]?.color ?? 'default'}>{STATUS[s]?.text ?? s}</Tag>
       ),
     },
-    { title: '时间', dataIndex: 'created_at', width: 165 },
+    { title: '时间', dataIndex: 'created_at', render: localTime, width: 165 },
     {
       title: '操作',
       key: 'action',
@@ -224,6 +227,12 @@ export default function BoardPage() {
     },
   ]
 
+  const columns: ColumnsType<HazardEvent> = admin ? adminColumns : [
+    adminColumns[0],
+    { title: '问题类型', render: (_, row) => row.check_item_name ?? nameOf(row.hazard_type) },
+    { title: '问题内容', dataIndex: 'reason' },
+  ]
+
   return (
     <Card
       title="隐患看板"
@@ -262,9 +271,9 @@ export default function BoardPage() {
           <Button icon={<ReloadOutlined />} onClick={() => void load()} loading={loading}>
             刷新
           </Button>
-          <Button type="primary" href={api.exportUrl} target="_blank">
+          {admin && <Button type="primary" href={api.exportUrl} target="_blank">
             导出 CSV
-          </Button>
+          </Button>}
         </Space>
       }
     >
@@ -312,7 +321,8 @@ export default function BoardPage() {
         {detail && (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             {detail.evidence_url && <Image src={detail.evidence_url} width="100%" />}
-            <Descriptions column={1} size="small" bordered>
+            {!admin && <Typography.Paragraph>{detail.reason}</Typography.Paragraph>}
+            {admin && <Descriptions column={1} size="small" bordered>
               <Descriptions.Item label="事件ID">{detail.event_id}</Descriptions.Item>
               <Descriptions.Item label="点位">{detail.point_id}</Descriptions.Item>
               <Descriptions.Item label="类别">
@@ -320,15 +330,15 @@ export default function BoardPage() {
               </Descriptions.Item>
               <Descriptions.Item label="等级">{detail.level ?? '未定级'}</Descriptions.Item>
               <Descriptions.Item label="隐患置信度">
-                {(detail.confidence * 100).toFixed(0)}%（模型自评）</Descriptions.Item>
+                {((detail.confidence ?? 0) * 100).toFixed(0)}%（模型自评）</Descriptions.Item>
               <Descriptions.Item label="判定理由">{detail.reason}</Descriptions.Item>
               <Descriptions.Item label="依据条款">
                 {detail.sop_ref ?? '待专家确认'}
               </Descriptions.Item>
               <Descriptions.Item label="处置建议">{detail.action ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="模型/版本">
-                {detail.engine.model_id} · prompt {detail.engine.prompt_version} · 规则{' '}
-                {detail.engine.rule_version}
+                {detail.engine?.model_id} · prompt {detail.engine?.prompt_version} · 规则{' '}
+                {detail.engine?.rule_version}
               </Descriptions.Item>
               <Descriptions.Item label="状态">
                 {STATUS[detail.status]?.text ?? detail.status}
@@ -338,13 +348,13 @@ export default function BoardPage() {
                   </Tag>
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label="时间">{detail.created_at}</Descriptions.Item>
-            </Descriptions>
-            {detail.reviews.length > 0 && (
+              <Descriptions.Item label="时间">{localTime(detail.created_at)}</Descriptions.Item>
+            </Descriptions>}
+            {admin && detail.reviews.length > 0 && (
               <Card size="small" title="复核记录">
                 {detail.reviews.map((r) => (
                   <div key={r.created_at}>
-                    {r.created_at} · {r.action === 'confirm' ? '确认' : `驳回（${r.reason_code}）`}
+                    {localTime(r.created_at)} · {r.action === 'confirm' ? '确认' : `驳回（${r.reason_code}）`}
                     {r.note ? ` · ${r.note}` : ''}
                   </div>
                 ))}

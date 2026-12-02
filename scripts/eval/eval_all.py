@@ -206,7 +206,18 @@ def main() -> int:
         have = {s.sub_code for s in pilot.specs}
         merged = list(pilot.specs) + [s for s in build_extra_specs(extra, catalog)
                                       if s.sub_code not in have]
-        pilot = replace(pilot, specs=tuple(merged), max_calls_per_frame=len(merged) + 1)
+        # 预筛锚点必须一起补：否则新大类过不了预筛，对应子项永远不会被调用
+        anchors = dict(pilot.prescreen_anchors)
+        item_name = {it: nm for it, nm, _s, _sn in catalog}
+        for spec in merged:
+            anchors.setdefault(spec.item_code, item_name.get(spec.item_code, spec.item_name))
+        pilot = replace(
+            pilot,
+            specs=tuple(merged),
+            max_calls_per_frame=len(merged) + 1,
+            prescreen_anchors=tuple(anchors.items()),
+        )
+        print(f"预筛锚点 {len(anchors)} 个大类")
         print(f"临时启用 {len(merged)} 个子项：{[s.sub_code for s in merged]}")
 
     with (EVAL / "split.csv").open(encoding="utf-8-sig") as fh:

@@ -1,3 +1,4 @@
+import { localTime } from '../localTime'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { App as AntApp, Button, Card, Progress, Space, Table, Tag, Typography } from 'antd'
@@ -72,7 +73,7 @@ export default function TasksPage() {
       dataIndex: 'status',
       render: (s: string) => <Tag color={STATUS_COLOR[s] ?? 'default'}>{STATUS_TEXT[s] ?? s}</Tag>,
     },
-    { title: '创建时间', dataIndex: 'created_at', width: 190 },
+    { title: '创建时间', dataIndex: 'created_at', render: localTime, width: 190 },
     {
       title: '操作',
       key: 'action',

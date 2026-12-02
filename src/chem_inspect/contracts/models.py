@@ -165,6 +165,21 @@ class Detection(BaseModel):
 
 
 
+class InspectionFinding(BaseModel):
+    """Display and provenance metadata for a single-photo finding."""
+
+    origin: Literal[
+        "catalog_match", "group_without_subitem", "outside_catalog", "catalog_unresolved",
+        "catalog_incomplete", "open_failed", "insufficient_evidence", "clear",
+    ]
+    route: Literal["catalog", "open", "region", "targeted"]
+    title: str = ""
+    evidence: str = ""
+    focus: bool = False
+    safety_facility: bool = False
+    severe: bool = False
+
+
 class Verdict(BaseModel):
     """判定结论。level / sop_ref 由规则表填充，不来自模型。"""
 
@@ -183,6 +198,7 @@ class Verdict(BaseModel):
     sub_item_code: str | None = None
     check_item_name: str | None = None
     detection_mode: str | None = None
+    inspection: InspectionFinding | None = None
 
 
 class EngineInfo(BaseModel):
@@ -300,6 +316,9 @@ class SubItemVerdict(BaseModel):
     bbox: list[float] | None = None
     undecidable: bool = False
     reason: str = ""
+    title: str = Field(default="", max_length=80)
+    safety_facility: bool = False
+    severe: bool = False
 
     @field_validator("bbox")
     @classmethod

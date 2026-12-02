@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import json
 import time
+from copy import copy
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -23,8 +24,11 @@ from .base import LLMResult
 
 
 def chat_provider_options(base_url: str) -> dict[str, Any]:
-    if urlsplit(base_url).hostname == "api.deepseek.com":
+    host = urlsplit(base_url).hostname or ""
+    if host == "api.deepseek.com":
         return {"thinking": {"type": "disabled"}}
+    if host in {"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"} or host.endswith(".maas.aliyuncs.com"):
+        return {"enable_thinking": False}
     return {}
 
 
@@ -57,6 +61,7 @@ class MaasClient:
         self._api_key = api_key.strip()
         self._base = base_url.rstrip("/")
         self._timeout = timeout_s
+        self._inspection_deadline: float | None = None
         self._max_retries = max(0, max_retries)
         self._retry_delays = retry_delays
         self._extra_headers = dict(extra_headers or {})
@@ -66,6 +71,13 @@ class MaasClient:
     @property
     def base_url(self) -> str:
         return self._base
+
+    def for_inspection(self, *, budget_s: float = 50, request_limit_s: float = 28) -> MaasClient:
+        client = copy(self)
+        client._timeout = min(self._timeout, request_limit_s)
+        client._inspection_deadline = time.monotonic() + budget_s
+        client._max_retries = 0
+        return client
 
     def _headers(self) -> dict[str, str]:
         headers = {
@@ -95,9 +107,15 @@ class MaasClient:
         url = f"{self._base}{path}"
         last_error: MaasError | None = None
         for attempt in range(self._max_retries + 1):
+            timeout = self._timeout
+            if self._inspection_deadline is not None:
+                remaining = self._inspection_deadline - time.monotonic()
+                if remaining <= 0:
+                    raise MaasError("本帧模型调用已达到等待时限")
+                timeout = min(timeout, remaining)
             try:
                 resp = httpx.post(
-                    url, headers=self._headers(), json=payload, timeout=self._timeout
+                    url, headers=self._headers(), json=payload, timeout=timeout
                 )
             except httpx.HTTPError as exc:
                 last_error = MaasError(f"网络异常: {exc}")
@@ -178,6 +196,7 @@ class MaasClient:
         json_mode: bool = False,
         mime: str = "image/jpeg",
         image_url: str | None = None,
+        reference_images: tuple[bytes, ...] = (),
         temperature: float = 0.0,
         max_tokens: int | None = None,
     ) -> LLMResult:
@@ -192,6 +211,10 @@ class MaasClient:
                     "content": [
                         {"type": "text", "text": prompt},
                         {"type": "image_url", "image_url": {"url": url}},
+                        *[
+                            {"type": "image_url", "image_url": {"url": to_data_url(reference, "image/jpeg")}}
+                            for reference in reference_images
+                        ],
                     ],
                 }
             ],

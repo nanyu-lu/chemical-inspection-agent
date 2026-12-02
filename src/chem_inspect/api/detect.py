@@ -111,7 +111,7 @@ def _audit(ctx: Any, entry: dict[str, Any]) -> None:
 def register_detect_routes(app: FastAPI) -> None:
     @app.post("/detect_single")
     async def detect_single(body: DetectRequest, request: Request) -> JSONResponse:
-        ctx = request.app.state.ctx
+        ctx = request.app.state.ctx.snapshot()
         started = time.monotonic()
 
         doc = load_type_map(ctx.settings.config_dir / "detect_single.yaml")

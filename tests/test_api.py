@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from chem_inspect.api.app import create_app
+from chem_inspect.api.diagnostics import save_password
 from chem_inspect.db import reset_db
 from chem_inspect.settings import Settings
 
@@ -34,6 +35,8 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         # 门禁本身在 tests/test_imaging_quality.py 里单独覆盖。
         quality_gate_enabled=False,
     )
+    settings.data_dir.mkdir()
+    save_password(settings.data_dir / "diagnostics-password", "test-admin-passphrase")
     with TestClient(create_app(settings)) as c:
         yield c
     reset_db()
@@ -84,6 +87,10 @@ def test_full_flow(client: TestClient) -> None:
     event = detail["frames"][0]["event"]
     assert event is not None
     assert event["hazard_type"] == "HZ-06"
+    assert "confidence" not in event and "level" not in event and "engine" not in event
+    assert client.get("/api/v1/export/events.csv").status_code == 403
+    assert client.post("/api/v1/diagnostics/unlock", json={"password": "test-admin-passphrase"}).status_code == 200
+    event = client.get(f"/api/v1/events/{event['event_id']}").json()
     assert event["level"] == "较大隐患"
     assert event["evidence_url"].startswith("/files/")
     assert event["sop_pending"] is True  # 条款待专家确认

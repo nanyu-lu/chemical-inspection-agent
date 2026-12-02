@@ -37,6 +37,7 @@ class RuleSet:
     missing_sop_policy: str = "mark_review"  # mark_review | block
     default_need_review: bool = True
     crop_min_side_px: int = 160
+    max_detections_per_frame: int = 5
 
     @classmethod
     def from_yaml(cls, path: str | Path = DEFAULT_RULES_PATH) -> RuleSet:
@@ -59,6 +60,7 @@ class RuleSet:
             missing_sop_policy=str(de.get("missing_sop_policy", "mark_review")),
             default_need_review=bool(de.get("default_need_review", True)),
             crop_min_side_px=int(ev.get("crop_min_side_px", 160)),
+            max_detections_per_frame=max(1, min(5, int(de.get("max_detections_per_frame", 5)))),
         )
 
     def level_for(self, hazard_type: str | None) -> str | None:
@@ -96,13 +98,15 @@ def decide(
 ) -> Decision:
     """按阈值、等级表、条款表给出最终结论。"""
     candidates = [
-        d for d in detections if d.present and d.confidence >= rules.conf_drop
+        d for d in detections
+        if d.present and (d.confidence >= rules.conf_drop or (d.evidence or "").strip())
     ]
     candidates.sort(key=lambda d: d.confidence, reverse=True)
 
     if not candidates:
         top = max((d.confidence for d in detections), default=0.0)
-        reason = "在本点位检查项内未发现隐患"
+        has_unverified = any(d.present for d in detections)
+        reason = "模型报告了疑点，图上证据不足，待人工核查" if has_unverified else "在本点位检查项内未发现隐患"
         if other_observations:
             reason += f"；其他观察：{other_observations}"
         return Decision(
@@ -111,7 +115,7 @@ def decide(
             level=None,
             confidence=top,
             reason=reason,
-            need_manual_review=False,
+            need_manual_review=has_unverified,
         )
 
     best = candidates[0]
@@ -127,7 +131,7 @@ def decide(
 
     need_review = (
         rules.default_need_review
-        or best.confidence < rules.conf_review
+        or best.confidence < max(rules.conf_drop, rules.conf_review)
         or missing_sop
     )
 
@@ -224,7 +228,7 @@ def decide_sub_item(
             **common,
         )
 
-    if output.confidence < rules.conf_drop:
+    if output.confidence < rules.conf_drop and not (output.evidence or "").strip():
         return Decision(
             is_hazard=False,
             hazard_type=None,
@@ -242,6 +246,8 @@ def decide_sub_item(
     reason = f"{item_name}/{sub_name}：{evidence_text}"
     # 45 项目录暂未提供企业条款号；沿用「缺失条款 → 强制复核」策略
     reason = f"[判据条款待专家确认] {reason}"
+    if output.confidence < rules.conf_drop:
+        reason += "；图上疑点待人工核查"
     level = rules.level_for(hazard_type) or rules.level_for(item_code)
     action = rules.action_for(hazard_type) or rules.action_for(item_code)
     return Decision(

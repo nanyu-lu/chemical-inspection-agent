@@ -1,7 +1,9 @@
+import { useDiagnosticsAccess } from './components/InspectionRecord'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Alert, Layout, Menu, Space, Tag, Typography } from 'antd'
 import {
+  SettingOutlined,
   AlertOutlined,
   BarChartOutlined,
   CommentOutlined,
@@ -14,6 +16,7 @@ import TasksPage from './pages/TasksPage'
 import TaskDetailPage from './pages/TaskDetailPage'
 import BoardPage from './pages/BoardPage'
 import StatsPage from './pages/StatsPage'
+import SettingsPage from './pages/SettingsPage'
 
 const { Header, Content, Sider } = Layout
 
@@ -22,18 +25,23 @@ const NAV = [
   { key: '/tasks', icon: <UnorderedListOutlined />, label: <Link to="/tasks">巡检任务</Link> },
   { key: '/board', icon: <AlertOutlined />, label: <Link to="/board">隐患看板</Link> },
   { key: '/stats', icon: <BarChartOutlined />, label: <Link to="/stats">统计</Link> },
+  { key: '/settings', icon: <SettingOutlined />, label: <Link to="/settings">设置</Link> },
 ]
 
 export default function App() {
+  const diagnosticsUnlocked = useDiagnosticsAccess()
   const location = useLocation()
   const [health, setHealth] = useState<Health | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    api
+    const refresh = () => api
       .health()
       .then(setHealth)
       .catch((e: unknown) => setError(String(e)))
+    void refresh()
+    window.addEventListener('api-settings-changed', refresh)
+    return () => window.removeEventListener('api-settings-changed', refresh)
   }, [])
 
   const selected =
@@ -43,15 +51,15 @@ export default function App() {
         '/')
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout className="app-shell">
       <Header
-        style={{ display: 'flex', alignItems: 'center', gap: 16, background: '#0f2b46', paddingInline: 20 }}
+        style={{ display: 'flex', alignItems: 'center', gap: 16, background: '#fafafa', paddingInline: 20 }}
       >
-        <Typography.Title level={4} style={{ color: '#fff', margin: 0 }}>
+        <Typography.Title level={4} style={{ color: '#202123', margin: 0 }}>
           化工巡检 · 隐患识别
         </Typography.Title>
         <Space wrap>
-          {health && (
+          {health && (diagnosticsUnlocked || health.mock) && (
             <Tag color={health.mock ? 'orange' : 'green'}>
               {health.mock ? 'Mock 模式（无 Key 演示）' : health.model}
             </Tag>
@@ -60,8 +68,8 @@ export default function App() {
           {health && <Tag>规则 {health.rules_version}</Tag>}
         </Space>
       </Header>
-      <Layout>
-        <Sider width={184} theme="light">
+      <Layout className="app-workspace">
+        <Sider className="app-nav" width={176} theme="light">
           <Menu
             mode="inline"
             selectedKeys={[selected]}
@@ -69,7 +77,7 @@ export default function App() {
             style={{ height: '100%', paddingTop: 8 }}
           />
         </Sider>
-        <Content>
+        <Content className="app-content" key={location.pathname}>
           <div className={location.pathname === '/' ? 'page page-flush' : 'page'}>
             {error && (
               <Alert
@@ -86,6 +94,7 @@ export default function App() {
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
               <Route path="/board" element={<BoardPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               <Route path="/stats" element={<StatsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

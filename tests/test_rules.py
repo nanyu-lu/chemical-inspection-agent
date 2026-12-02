@@ -19,12 +19,13 @@ def _det(hazard_type: str, conf: float, present: bool = True) -> VLCheckItem:
     )
 
 
-def test_below_drop_threshold_is_not_hazard() -> None:
+def test_low_confidence_with_evidence_remains_visible_for_review() -> None:
     decision = decide(
         RULES, [_det("HZ-06", 0.2)], "", sop_refs=REFS, names=NAMES
     )
-    assert decision.is_hazard is False
-    assert decision.hazard_type is None
+    assert decision.is_hazard is True
+    assert decision.hazard_type == "HZ-06"
+    assert decision.need_manual_review
 
 
 def test_mid_confidence_is_hazard_and_needs_review() -> None:

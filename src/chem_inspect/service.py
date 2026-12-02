@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .check_items import PilotCheckItems, load_pilot_check_items
-from .contracts import HazardEvent, NetworkMode
+from .contracts import HazardEvent, InspectionFinding, NetworkMode
 from .db import Event, Frame, LLMUsage, Task, naive_utcnow
 from .llm.base import LLMClient
 from .llm.maas import MaasClient
@@ -102,6 +102,7 @@ def persist_event(
         sub_item_code=verdict.sub_item_code,
         check_item_name=verdict.check_item_name,
         detection_mode=verdict.detection_mode,
+        inspection_json=verdict.inspection.model_dump_json() if verdict.inspection else None,
         is_hazard=verdict.is_hazard,
         level=verdict.level,
         confidence=verdict.confidence,
@@ -134,6 +135,34 @@ def persist_event(
     )
     session.flush()
     return row
+
+
+def inspection_details(event: Event) -> InspectionFinding | None:
+    if event.inspection_json:
+        return InspectionFinding.model_validate_json(event.inspection_json)
+    return None
+
+
+def public_hazards(events: list[Event], rules: RuleSet) -> list[Event]:
+    """Rank displayable findings from one frame and apply the user-visible limit."""
+    ranked = []
+    for event in events:
+        if not event.is_hazard:
+            continue
+        details = inspection_details(event)
+        if details and (not details.evidence.strip() or not event.evidence_uri):
+            continue
+        bbox = next((item["bbox"] for item in json.loads(event.bbox_json or "[]") if item.get("bbox")), None)
+        location = (bbox[1], bbox[0], *bbox[2:]) if bbox else (float("inf"),)
+        title = (details.title if details else event.check_item_name) or ""
+        key = (
+            not (details and details.severe), not (details and details.safety_facility),
+            not (details and details.focus), -event.confidence,
+            event.check_item_code or "", event.sub_item_code or "", location, title, event.event_id,
+        )
+        ranked.append((key, event))
+    ranked.sort(key=lambda entry: entry[0])
+    return [event for _, event in ranked[:rules.max_detections_per_frame]]
 
 
 def refresh_task(session: Session, task_id: str) -> Task | None:

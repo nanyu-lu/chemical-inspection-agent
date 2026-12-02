@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -108,18 +109,36 @@ def load_pilot_check_items(config_dir: Path) -> PilotCheckItems | None:
 
     # 先按检查项分组，算出「同项其它启用子项」用于互斥提示
     enabled: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {}
+    # 子项名以 sub_items_catalog.yaml（586 条全量目录）为准；check_items.yaml 只是旧 4 类清单，
+    # 里面没有的子项不再报错，而是回退到目录里的名称。
+    catalog_path = config_dir / "sub_items_catalog.yaml"
+    catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8")) or {}
+    catalog_names: dict[str, str] = {}
+    catalog_item_names: dict[str, str] = {}
+    for cat_item in catalog.get("items", []):
+        code = str(cat_item.get("code"))
+        catalog_item_names[code] = str(cat_item.get("name", code))
+        for cat_sub in cat_item.get("sub_items", []):
+            catalog_names[str(cat_sub.get("code"))] = str(cat_sub.get("name", ""))
     for item_cfg in pilot.get("items", []):
         item_code = str(item_cfg["code"])
         item = by_code.get(item_code)
         if item is None:
-            raise ValueError(f"pilot_check_items: check_items.yaml 里没有 {item_code}")
+            if item_code not in catalog_item_names:
+                raise ValueError(f"pilot_check_items: 目录里没有 {item_code}")
+            item = {"code": item_code, "name": catalog_item_names[item_code],
+                    "sub_items": []}
         sub_by_code = {sub["code"]: sub for sub in item.get("sub_items", [])}
         for sub_code in item_cfg.get("sub_items", []):
             sub = sub_by_code.get(str(sub_code))
             if sub is None:
-                raise ValueError(
-                    f"pilot_check_items: {item_code} 没有子项 {sub_code}（check_items.yaml）"
-                )
+                name = catalog_names.get(str(sub_code))
+                if not name:
+                    raise ValueError(
+                        f"pilot_check_items: {item_code} 没有子项 {sub_code}"
+                        "（check_items.yaml 与 sub_items_catalog.yaml 都查不到）"
+                    )
+                sub = {"code": str(sub_code), "name": name}
             crit = criteria_by_sub.get(str(sub_code))
             if crit is None:
                 raise ValueError(
@@ -154,6 +173,10 @@ def load_pilot_check_items(config_dir: Path) -> PilotCheckItems | None:
                     siblings=siblings,
                 )
             )
+
+    limit = int(os.environ.get("CHECK_ITEMS_MAX_SUBS", "0") or 0)
+    if limit > 0 and len(specs) > limit:
+        specs = specs[:limit]
 
     max_calls = int(pilot.get("max_calls_per_frame", len(specs) or 1))
     if len(specs) > max_calls:

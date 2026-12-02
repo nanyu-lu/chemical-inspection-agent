@@ -70,6 +70,8 @@ class Frame(Base):
     error: Mapped[str | None] = mapped_column(Text, default=None)
     # 运行链路 / 思考链：一次判定里每个步骤的 JSON（含 prompt 原文、模型原文、裁决依据）
     trace_json: Mapped[str | None] = mapped_column(Text, default=None)
+    inspection_scope: Mapped[str | None] = mapped_column(Text, default=None)
+    requested_model: Mapped[str | None] = mapped_column(String(200), default=None)
 
 
 class Event(Base):
@@ -85,6 +87,7 @@ class Event(Base):
     sub_item_code: Mapped[str | None] = mapped_column(String(32), default=None)
     check_item_name: Mapped[str | None] = mapped_column(String(128), default=None)
     detection_mode: Mapped[str | None] = mapped_column(String(32), default=None)
+    inspection_json: Mapped[str | None] = mapped_column(Text, default=None)
     is_hazard: Mapped[bool] = mapped_column(Boolean, default=False)
     level: Mapped[str | None] = mapped_column(String(32), default=None)
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
@@ -144,6 +147,7 @@ def _migrate_sqlite(engine) -> None:
         "sub_item_code": "VARCHAR(32)",
         "check_item_name": "VARCHAR(128)",
         "detection_mode": "VARCHAR(32)",
+        "inspection_json": "TEXT",
     }
     with engine.begin() as conn:
         rows = conn.exec_driver_sql("PRAGMA table_info(events)").fetchall()
@@ -159,8 +163,21 @@ def _migrate_sqlite(engine) -> None:
         # frames：运行链路（思考链）原文
         frows = conn.exec_driver_sql("PRAGMA table_info(frames)").fetchall()
         fcols = {row[1] for row in frows}
+        if "inspection_scope" not in fcols:
+            conn.exec_driver_sql("ALTER TABLE frames ADD COLUMN inspection_scope TEXT")
+        if "requested_model" not in fcols:
+            conn.exec_driver_sql("ALTER TABLE frames ADD COLUMN requested_model VARCHAR(200)")
         if "trace_json" not in fcols:
             conn.exec_driver_sql("ALTER TABLE frames ADD COLUMN trace_json TEXT")
+
+        conversation_cols = {row[1] for row in conn.exec_driver_sql(
+            "PRAGMA table_info(conversations)"
+        )}
+        for name in ("pinned", "deleted"):
+            if name not in conversation_cols:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE conversations ADD COLUMN {name} BOOLEAN NOT NULL DEFAULT 0"
+                )
 
 
 def init_db(db_path: Path) -> Session:
@@ -203,3 +220,26 @@ def reset_db() -> None:
     _SessionLocal = None
 
 
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_event_id)
+    title: Mapped[str] = mapped_column(String(100))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=naive_utcnow)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+
+
+class ConversationMessage(Base):
+    __tablename__ = "conversation_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    reply: Mapped[str] = mapped_column(Text, default="")
+    task_id: Mapped[str | None] = mapped_column(ForeignKey("tasks.id"))
+    scope: Mapped[str] = mapped_column(String(300), default="")
+    attachments: Mapped[str] = mapped_column(Text, default="[]")
+    reference: Mapped[str | None] = mapped_column(String(200))
