@@ -23,10 +23,10 @@ from make_red_masked import red_mask  # 同目录脚本
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[4]
-MANIFEST = ROOT / "data" / "eval" / "45项_第一批_manifest.csv"
-SRC_BASE = ROOT / "data" / "datasets" / "local" / "45项" / "第一批"
-DST_BASE = ROOT / "data" / "datasets" / "local" / "45项" / "第一批_诱饵"
-CUES = ROOT / "data" / "eval" / "decoy_cues.json"
+MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_manifest.csv"
+SRC_BASE = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第一批"
+DST_BASE = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第一批_诱饵"
+CUES = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "decoy_cues.json"
 
 RED = (214, 26, 26)
 

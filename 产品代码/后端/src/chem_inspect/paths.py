@@ -59,11 +59,11 @@ def frontend_dist() -> Path:
 
 
 def data_dir() -> Path:
-    return app_home() / "data"
+    return (app_home() if is_frozen() or os.environ.get("CHEM_INSPECT_HOME") else project_root() / "本地私有" / "运行数据") / "data"
 
 
 def logs_dir() -> Path:
-    return app_home() / "logs"
+    return (app_home() if is_frozen() or os.environ.get("CHEM_INSPECT_HOME") else project_root() / "本地私有" / "运行数据") / "logs"
 
 
 def user_config_path() -> Path:

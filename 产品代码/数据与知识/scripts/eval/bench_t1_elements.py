@@ -41,8 +41,8 @@ from chem_inspect.prompt import build_element_prompt
 from chem_inspect.settings import Settings
 
 DATA_DIR = ROOT / "产品代码/数据与知识/assets" / "样本图-旧4类"
-OUT_CSV = ROOT / "data" / "eval" / "t1_elements.csv"
-OUT_JSON = ROOT / "data" / "eval" / "t1_summary.json"
+OUT_CSV = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "t1_elements.csv"
+OUT_JSON = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "t1_summary.json"
 
 CLASS_NAME = {
     "HZ-01": "未佩戴安全帽",

@@ -31,8 +31,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 IS_WIN = os.name == "nt"
-DATA_DIR = ROOT / "data"
-LOG_DIR = ROOT / "logs"
+RUNTIME_DIR = Path(os.environ["CHEM_INSPECT_HOME"]).expanduser().resolve() if os.environ.get("CHEM_INSPECT_HOME") else ROOT / "本地私有" / "运行数据"
+DATA_DIR = RUNTIME_DIR / "data"
+LOG_DIR = RUNTIME_DIR / "logs"
 PID_FILE = DATA_DIR / ".server.pid"
 LOG_FILE = LOG_DIR / "api.log"
 

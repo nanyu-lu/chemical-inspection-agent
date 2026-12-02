@@ -20,8 +20,8 @@ import httpx
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
-RAW = ROOT / "data" / "datasets" / "web" / "raw"
-LICENSES = ROOT / "data" / "datasets" / "web" / "LICENSES_HF.csv"
+RAW = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "web" / "raw"
+LICENSES = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "web" / "LICENSES_HF.csv"
 HF_API = "https://huggingface.co/api/datasets"
 HF_RESOLVE = "https://huggingface.co/datasets"
 UA = "ChemInspectDatasetCollector/0.1 (https://github.com/nanyu-lu/chemical-inspection-agent)"

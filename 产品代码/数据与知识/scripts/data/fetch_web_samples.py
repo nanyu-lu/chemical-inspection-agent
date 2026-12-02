@@ -28,9 +28,9 @@ import httpx
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
-OUT_ROOT = ROOT / "data" / "datasets" / "web"
+OUT_ROOT = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "web"
 LICENSES = OUT_ROOT / "LICENSES.csv"
-COVERAGE = ROOT / "data" / "eval" / "web_coverage.csv"
+COVERAGE = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "web_coverage.csv"
 SKIPPED = OUT_ROOT / "SKIPPED.csv"
 
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"

@@ -12,9 +12,9 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-WEB = ROOT / "data" / "datasets" / "web"
+WEB = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "web"
 LICENSES = WEB / "LICENSES.csv"
-REVIEW = ROOT / "data" / "eval" / "web_review.csv"
+REVIEW = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "web_review.csv"
 
 # 标题黑名单：明显不是目标设备/场景
 # 2026-11-08 人工审核 74 张后追加，理由见 data/eval/web_review.csv 的「人工备注」

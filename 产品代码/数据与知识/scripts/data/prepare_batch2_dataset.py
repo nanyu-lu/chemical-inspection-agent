@@ -33,10 +33,10 @@ from chem_inspect.imaging import assess_quality
 
 ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_ZIP = ROOT / "产品代码/数据与知识/assets/业主文档" / "化工巡检项目文档" / "用于训练的照片第二批.zip"
-BATCH_DIR = ROOT / "data" / "datasets" / "local" / "45项" / "第二批"
-MANIFEST = ROOT / "data" / "eval" / "45项_第二批_manifest.csv"
-SUMMARY = ROOT / "data" / "eval" / "45项_第二批_summary.json"
-BATCH1_MANIFEST = ROOT / "data" / "eval" / "45项_第一批_manifest.csv"
+BATCH_DIR = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第二批"
+MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第二批_manifest.csv"
+SUMMARY = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第二批_summary.json"
+BATCH1_MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_manifest.csv"
 CATALOG = ROOT / "产品代码/数据与知识/config" / "sub_items_catalog.yaml"
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")

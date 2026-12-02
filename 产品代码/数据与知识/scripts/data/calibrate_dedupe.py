@@ -151,7 +151,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="bbox 判重阈值标定")
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("export", help="从 DB 导出候选框对")
-    e.add_argument("--db", default=str(ROOT / "data" / "app.db"))
+    e.add_argument("--db", default=str(ROOT / "本地私有" / "运行数据" / "data" / "app.db"))
     e.add_argument("--out", default="/tmp/dedupe_pairs.csv")
     e.set_defaults(func=cmd_export)
     s = sub.add_parser("sweep", help="按人工标注扫描阈值")

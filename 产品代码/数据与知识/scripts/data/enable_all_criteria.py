@@ -16,7 +16,7 @@ ROOT = Path("/Users/nanyu/Documents/AI/AI项目/化工巡检")
 PILOT = ROOT / "产品代码/数据与知识/config" / "pilot_check_items.yaml"
 CATALOG = ROOT / "产品代码/数据与知识/config" / "sub_items_catalog.yaml"
 CRIT = ROOT / "产品代码/数据与知识/config" / "baseline_criteria.yaml"
-COVERAGE = ROOT / "data" / "eval" / "coverage.csv"
+COVERAGE = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "coverage.csv"
 MIN_IMAGES = 5
 
 catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))

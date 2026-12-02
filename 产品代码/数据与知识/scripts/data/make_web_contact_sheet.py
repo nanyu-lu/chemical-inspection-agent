@@ -9,8 +9,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[4]
-REVIEW = ROOT / "data" / "eval" / "web_review.csv"
-OUT = ROOT / "data" / "eval" / "web_contact_sheet.jpg"
+REVIEW = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "web_review.csv"
+OUT = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "web_contact_sheet.jpg"
 CELL = 190
 COLS = 10
 LABEL_H = 18

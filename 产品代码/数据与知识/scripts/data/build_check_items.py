@@ -19,7 +19,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
 OUT = ROOT / "产品代码/数据与知识/config" / "check_items.yaml"
-MANIFEST = ROOT / "data" / "eval" / "45项_第一批_manifest.csv"
+MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_manifest.csv"
 CATALOG = ROOT / "产品代码/数据与知识/config" / "sub_items_catalog.yaml"
 
 

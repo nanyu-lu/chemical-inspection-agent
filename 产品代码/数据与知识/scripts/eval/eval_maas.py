@@ -62,8 +62,8 @@ TYPE_TO_NAME: dict[str, str] = {
     "HZ-06": "应急出口堵塞",
 }
 
-RAW_DIR = ROOT / "data" / "eval"
-REPORT_PATH = ROOT / "data" / "eval" / "eval_report.md"
+RAW_DIR = ROOT / "本地私有" / "运行数据" / "data" / "eval"
+REPORT_PATH = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "eval_report.md"
 
 
 def sample_images(folder: Path, n: int) -> list[Path]:

@@ -40,8 +40,8 @@ from chem_inspect.prompt import build_judge_prompt, load_taxonomy, vl_categories
 from chem_inspect.settings import Settings
 
 DATA_DIR = ROOT / "产品代码/数据与知识/assets" / "样本图-旧4类"
-REPORT = ROOT / "data" / "eval" / "model_bench_report.md"
-RAW_CSV = ROOT / "data" / "eval" / "model_bench.csv"
+REPORT = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "model_bench_report.md"
+RAW_CSV = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "model_bench.csv"
 
 DEFAULT_MODELS = [
     "qwen3-vl-plus",

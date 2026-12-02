@@ -18,7 +18,7 @@ from pathlib import Path
 from chem_inspect.check_items import load_pilot_check_items
 
 ROOT = Path("/Users/nanyu/Documents/AI/AI项目/化工巡检")
-EVAL = ROOT / "data" / "eval"
+EVAL = ROOT / "本地私有" / "运行数据" / "data" / "eval"
 
 
 def load_rows(name: str) -> list[dict]:

@@ -11,8 +11,8 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-RAW = ROOT / "data" / "datasets" / "web" / "raw"
-OUT = ROOT / "data" / "eval" / "raw_inventory.csv"
+RAW = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "web" / "raw"
+OUT = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "raw_inventory.csv"
 
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 LABEL_EXT = (".txt", ".xml", ".json", ".csv", ".yaml", ".yml")

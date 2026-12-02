@@ -32,7 +32,7 @@ from chem_inspect.llm.maas import MaasClient, MaasError
 from chem_inspect.prompt import build_judge_prompt, load_taxonomy, vl_categories
 from chem_inspect.settings import get_settings
 
-PROBE_DIR = ROOT / "data" / "probe"
+PROBE_DIR = ROOT / "本地私有" / "运行数据" / "data" / "probe"
 RAW_DIR = PROBE_DIR / "raw"
 REPORT_PATH = ROOT / "项目文档" / "千炼探针报告.md"
 

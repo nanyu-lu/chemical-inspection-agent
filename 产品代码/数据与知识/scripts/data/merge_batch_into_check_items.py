@@ -23,7 +23,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
 CHECK_ITEMS = ROOT / "产品代码/数据与知识/config" / "check_items.yaml"
-EVAL_DIR = ROOT / "data" / "eval"
+EVAL_DIR = ROOT / "本地私有" / "运行数据" / "data" / "eval"
 
 
 def manifest_path(batch: str) -> Path:

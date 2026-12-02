@@ -42,10 +42,10 @@ from chem_inspect.check_items import PROMPT_V1, PROMPT_V2, SubItemSpec, build_su
 from chem_inspect.llm.maas import MaasClient, MaasError
 from chem_inspect.settings import Settings
 
-MANIFEST = ROOT / "data" / "eval" / "45项_第一批_manifest.csv"
-IMG_BASE = ROOT / "data" / "datasets" / "local" / "45项" / "第一批"
+MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_manifest.csv"
+IMG_BASE = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第一批"
 CRITERIA_PATH = ROOT / "产品代码/数据与知识/config" / "baseline_criteria.yaml"
-OUT_DIR = ROOT / "data" / "eval"
+OUT_DIR = ROOT / "本地私有" / "运行数据" / "data" / "eval"
 
 # 由 --img-base 覆盖：用于「红圈遮蔽」等对照实验，读同一份 manifest、另一份图
 IMG_ROOT = IMG_BASE

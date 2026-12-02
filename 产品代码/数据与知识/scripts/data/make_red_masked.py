@@ -26,9 +26,9 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[4]
-MANIFEST = ROOT / "data" / "eval" / "45项_第一批_manifest.csv"
-SRC_BASE = ROOT / "data" / "datasets" / "local" / "45项" / "第一批"
-DST_BASE = ROOT / "data" / "datasets" / "local" / "45项" / "第一批_遮红"
+MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_manifest.csv"
+SRC_BASE = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第一批"
+DST_BASE = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第一批_遮红"
 
 
 def _thr(img: Image.Image, lo: int | None = None, hi: int | None = None) -> Image.Image:

@@ -33,8 +33,8 @@ from chem_inspect.service import build_client
 from chem_inspect.settings import Settings
 
 ROOT = Path("/Users/nanyu/Documents/AI/AI项目/化工巡检")
-DATA = ROOT / "data" / "datasets" / "local" / "45项"
-EVAL = ROOT / "data" / "eval"
+DATA = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项"
+EVAL = ROOT / "本地私有" / "运行数据" / "data" / "eval"
 LONG_SIDE = 1280
 CRIT = yaml.safe_load((ROOT / "产品代码/数据与知识/config/baseline_criteria.yaml").read_text(encoding="utf-8"))
 CRITERIA = CRIT.get("sub_items") or {}

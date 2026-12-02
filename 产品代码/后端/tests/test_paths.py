@@ -14,6 +14,15 @@ def test_app_home_defaults_to_project_root_in_dev(monkeypatch) -> None:
     assert paths.app_home() == paths.project_root()
 
 
+def test_dev_runtime_uses_private_directory(monkeypatch) -> None:
+    monkeypatch.delenv("CHEM_INSPECT_HOME", raising=False)
+    monkeypatch.setattr(paths, "is_frozen", lambda: False)
+    runtime = paths.project_root() / "本地私有" / "运行数据"
+    assert paths.data_dir() == runtime / "data"
+    assert paths.logs_dir() == runtime / "logs"
+    assert Settings(_env_file=None).data_dir == runtime / "data"
+
+
 def test_app_home_honors_env_override(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("CHEM_INSPECT_HOME", str(tmp_path))
     assert paths.app_home() == tmp_path.resolve()

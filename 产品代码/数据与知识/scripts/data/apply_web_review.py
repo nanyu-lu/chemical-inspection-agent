@@ -12,9 +12,9 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-WEB = ROOT / "data" / "datasets" / "web"
+WEB = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "web"
 LICENSES = WEB / "LICENSES.csv"
-REVIEW = ROOT / "data" / "eval" / "web_review.csv"
+REVIEW = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "web_review.csv"
 
 
 def main() -> int:

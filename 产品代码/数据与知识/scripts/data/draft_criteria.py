@@ -23,9 +23,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path("/Users/nanyu/Documents/AI/AI项目/化工巡检")
-DATA = ROOT / "data" / "datasets" / "local" / "45项"
+DATA = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项"
 CATALOG = ROOT / "产品代码/数据与知识/config/sub_items_catalog.yaml"
-COVERAGE = ROOT / "data" / "eval" / "coverage.csv"
+COVERAGE = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "coverage.csv"
 OUT_YAML = ROOT / "产品代码/数据与知识/config" / "baseline_criteria.draft.yaml"
 OUT_CSV = ROOT / "项目文档" / "03-评测与数据" / "判据草稿-复核表.csv"
 MIN_IMAGES = 5

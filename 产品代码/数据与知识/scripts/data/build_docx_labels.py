@@ -21,7 +21,7 @@ import yaml
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
-DATA = ROOT / "data" / "datasets" / "local" / "45项"
+DATA = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项"
 CATALOG = ROOT / "产品代码/数据与知识/config" / "sub_items_catalog.yaml"
 BATCHES = ["第四批-石油化工专篇", "第五批-精细化工专篇"]
 LOW = 0.22   # 低于此分：标「待人工指定」

@@ -51,8 +51,6 @@ done
 cp "项目文档/04-对接与交付/交付说明.md" "$STAGE/交付说明.md"
 
 copy 产品代码/前端/dist
-mkdir -p "$STAGE/data"
-cp -f data/.gitkeep "$STAGE/data/" 2>/dev/null || true
 
 # 确保脚本可执行（zip→Windows 会忽略，tar.gz 保留）
 chmod +x "$STAGE"/*.sh 2>/dev/null || true
@@ -75,7 +73,7 @@ for must in pyproject.toml uv.lock 产品代码/后端/src/chem_inspect/api/app.
   [ -e "$STAGE/$must" ] || { echo "  ✗ 缺少 $must"; fail=1; }
 done
 [ -e "$STAGE/.env" ] && { echo "  ✗ 包里出现了 .env（含密钥）"; fail=1; }
-[ -e "$STAGE/data/app.db" ] && { echo "  ✗ 包里出现了演示数据库 data/app.db"; fail=1; }
+[ -e "$STAGE/本地私有/运行数据/data/app.db" ] && { echo "  ✗ 包里出现了演示数据库 data/app.db"; fail=1; }
 if grep -rIlE "sk-ws-[A-Za-z0-9._-]{20,}" "$STAGE" >/dev/null 2>&1; then
   echo "  ✗ 包内发现 API Key 明文"; fail=1
 fi

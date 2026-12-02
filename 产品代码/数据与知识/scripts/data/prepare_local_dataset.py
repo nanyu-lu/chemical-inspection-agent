@@ -26,9 +26,9 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_ZIP = ROOT / "产品代码/数据与知识/assets/业主文档" / "化工巡检项目文档" / "用于训练的照片第一批.zip"
-OUT_DIR = ROOT / "data" / "datasets" / "local" / "45项" / "第一批"
-MANIFEST = ROOT / "data" / "eval" / "45项_第一批_manifest.csv"
-SUMMARY = ROOT / "data" / "eval" / "45项_第一批_summary.json"
+OUT_DIR = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第一批"
+MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_manifest.csv"
+SUMMARY = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_summary.json"
 
 # 45 项关键词的稳定编号（顺序与《巡检典型问题清单.xlsx》一致）
 ITEM_NAMES = {

@@ -88,7 +88,7 @@ def main() -> int:
         report(WARN, "前端构建产物", "缺少 产品代码/前端/dist（只能访问 API，无法打开页面）")
 
     # 3. 数据目录可写
-    data_dir = ROOT / "data"
+    data_dir = (Path(os.environ["CHEM_INSPECT_HOME"]).expanduser().resolve() if os.environ.get("CHEM_INSPECT_HOME") else ROOT / "本地私有" / "运行数据") / "data"
     try:
         (data_dir / "blobs").mkdir(parents=True, exist_ok=True)
         probe = data_dir / ".write_test"

@@ -10,7 +10,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .contracts import NetworkMode
-from .paths import app_home, frontend_dist, is_frozen, resources_root
+from .paths import data_dir, frontend_dist, is_frozen, resources_root
 
 DEFAULT_BASE_URL = (
     "https://ws-8cl1ej8elduuovea.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
@@ -88,7 +88,7 @@ class Settings(BaseSettings):
     port: int = 8000
 
     # 路径：数据写用户目录（打包后可写），配置与前端从资源目录读
-    data_dir: Path = Field(default_factory=lambda: app_home() / "data")
+    data_dir: Path = Field(default_factory=data_dir)
     config_dir: Path = Field(default_factory=lambda: resources_root() / ("config" if is_frozen() else "产品代码/数据与知识/config"))
 
     def model_post_init(self, __context: object, /) -> None:

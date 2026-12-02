@@ -26,7 +26,7 @@ from chem_inspect.llm.maas import MaasClient
 from chem_inspect.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[4]
-DATA = ROOT / "data" / "datasets" / "local" / "45项"
+DATA = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项"
 CATALOG = ROOT / "产品代码/数据与知识/config" / "sub_items_catalog.yaml"
 DEFAULT_MODEL = "qwen3-vl-plus"
 LONG_SIDE = 1280
@@ -212,7 +212,7 @@ def run_one(client: MaasClient, row: dict, img_root: Path, model: str) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="视觉模型只看画面，猜子项候选")
-    ap.add_argument("--batch", required=True, help="data/datasets/local/45项 下的批次目录名")
+    ap.add_argument("--batch", required=True, help="本地私有/运行数据/data/datasets/local/45项 下的批次目录名")
     ap.add_argument("--role", choices=["hazard", "example"], help="只跑某一类")
     ap.add_argument("--limit", type=int, default=0, help="只跑前 N 张（调试用）")
     ap.add_argument("--workers", type=int, default=4)

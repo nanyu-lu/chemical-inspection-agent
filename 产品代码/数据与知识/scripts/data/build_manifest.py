@@ -24,8 +24,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path("/Users/nanyu/Documents/AI/AI项目/化工巡检")
-DATA = ROOT / "data" / "datasets" / "local" / "45项"
-OUT = ROOT / "data" / "eval"
+DATA = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项"
+OUT = ROOT / "本地私有" / "运行数据" / "data" / "eval"
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 FOLDER_RE = re.compile(r"^\d+_([0-9]+\.[0-9]+)_")
 BATCHES = ["第一批", "第二批", "第一批_诱饵", "第三批-训练照片", "第四批-石油化工专篇",

@@ -20,7 +20,7 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
-EVAL_DIR = ROOT / "data" / "eval"
+EVAL_DIR = ROOT / "本地私有" / "运行数据" / "data" / "eval"
 OUT = EVAL_DIR / "45项_覆盖表.csv"
 CHECK_ITEMS = ROOT / "产品代码/数据与知识/config" / "check_items.yaml"
 CATALOG = ROOT / "产品代码/数据与知识/config" / "sub_items_catalog.yaml"

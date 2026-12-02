@@ -17,10 +17,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[4]
-SRC = ROOT / "data" / "datasets" / "local" / "45项" / "第一批"
-OUT = ROOT / "data" / "datasets" / "local" / "45项" / "测试图片v2"
-MANIFEST = ROOT / "data" / "eval" / "45项_第一批_manifest.csv"
-LICENSES = ROOT / "data" / "datasets" / "web" / "LICENSES.csv"
+SRC = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "第一批"
+OUT = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项" / "测试图片v2"
+MANIFEST = ROOT / "本地私有" / "运行数据" / "data" / "eval" / "45项_第一批_manifest.csv"
+LICENSES = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "web" / "LICENSES.csv"
 SANS = "/System/Library/Fonts/STHeiti Medium.ttc"
 
 # (item, sub, 目标子目录, 原文件, 输出文件名, 允许不可判定, 备注)
@@ -48,13 +48,13 @@ POSITIVES = [
 # (目标相对路径, Commons glob, 备注)
 NEGATIVES = [
     ("negatives/normal_junction_box/normal_junction_box_01.jpg",
-     "data/datasets/web/share_alike/CI-11_*/CI-11_File_FLAMEPROOF_JB*", "正常防爆接线盒"),
+     "本地私有/运行数据/data/datasets/web/share_alike/CI-11_*/CI-11_File_FLAMEPROOF_JB*", "正常防爆接线盒"),
     ("negatives/normal_gauge/normal_gauge_01.jpg",
-     "data/datasets/web/share_alike/CI-17_*/CI-17_File_MAXIMATOR-High-Pressure-Manometer-01a*", "正常压力表"),
+     "本地私有/运行数据/data/datasets/web/share_alike/CI-17_*/CI-17_File_MAXIMATOR-High-Pressure-Manometer-01a*", "正常压力表"),
     ("negatives/normal_pipeline/normal_pipeline_01.jpg",
-     "data/datasets/web/share_alike/CI-07_*/CI-07_File_Industrial_architecture_pipelines_*", "工业管道（无目标法兰缺陷）"),
+     "本地私有/运行数据/data/datasets/web/share_alike/CI-07_*/CI-07_File_Industrial_architecture_pipelines_*", "工业管道（无目标法兰缺陷）"),
     ("negatives/normal_safety_valve/normal_safety_valve_01.jpg",
-     "data/datasets/web/share_alike/CI-01_*/CI-01_File_Relief_valve01*", "安全阀（不是试点 9 项）"),
+     "本地私有/运行数据/data/datasets/web/share_alike/CI-01_*/CI-01_File_Relief_valve01*", "安全阀（不是试点 9 项）"),
 ]
 
 

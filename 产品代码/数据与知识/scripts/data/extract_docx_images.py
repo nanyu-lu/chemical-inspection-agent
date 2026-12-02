@@ -37,7 +37,7 @@ import yaml
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[4]
-DATASET_DIR = ROOT / "data" / "datasets" / "local" / "45项"
+DATASET_DIR = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项"
 CATALOG = ROOT / "产品代码/数据与知识/config" / "sub_items_catalog.yaml"
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"

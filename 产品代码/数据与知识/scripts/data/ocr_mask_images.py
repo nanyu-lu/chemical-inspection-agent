@@ -23,7 +23,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[4]
-DATA = ROOT / "data" / "datasets" / "local" / "45项"
+DATA = ROOT / "本地私有" / "运行数据" / "data" / "datasets" / "local" / "45项"
 FILL = (236, 236, 236)      # 遮罩颜色：浅灰，避免纯白被当成过曝
 RED_MIN = 150               # 标注红：亮度够、饱和度够
 RED_MAX_GB = 95              # G/B 都要压得低（锈蚀偏棕，G/B 不会这么低）
