@@ -2,4 +2,4 @@
 # 停止服务（macOS / Linux）
 set -uo pipefail
 cd "$(dirname "$0")"
-exec python3 deployment/release/manage.py stop "$@"
+exec python3 部署与发布/release/manage.py stop "$@"

@@ -8,13 +8,13 @@
 
 | 阶段 | 状态 |
 |---|---|
-| D1 工程骨架 / 契约 / 千炼探针 | ✅ 完成（`docs/03-评测与数据/千炼探针报告.md`） |
+| D1 工程骨架 / 契约 / 千炼探针 | ✅ 完成（`项目文档/03-评测与数据/千炼探针报告.md`） |
 | D2 隐患标准表 / 规则表 / 建表 | 🟡 骨架已建，判据与条款待专家确认 |
 | D3 数据集 | 🟢 **已有 377 张 / 5 类真实图**；缺"无隐患正常图" |
 | D4 后端骨架（API + 任务队列） | ✅ 完成 |
 | D5 判定流水线（预处理→VL→规则→证据裁剪） | ✅ 完成 |
 | D6 测试与降级 | ✅ 28 项单测 + 11 项冒烟 |
-| D7 评估脚本 | ✅ 初版（`scripts/eval/eval_maas.py`） |
+| D7 评估脚本 | ✅ 初版（`产品代码/数据与知识/scripts/eval/eval_maas.py`） |
 | D8 前端（上传/任务/看板/统计） | ✅ 完成（React+Vite+TS+AntD） |
 | D9 复核/导出/统计 | ✅ 前后端打通 |
 | D10 调优 + 专家评审包 | 未开始（待判定标准原文） |
@@ -29,7 +29,7 @@
 | HZ-04 消防通道堵塞 | 2/5 40% | "部分占用"判不出 + 跨类误报 |
 | HZ-02 人员超员聚集 | 未纳入 | `in_mvp=false`，未进提示词 |
 
-平均时延 9.1s、输入 1392 tokens。完整报告见 `docs/03-评测与数据/测试报告.md`。
+平均时延 9.1s、输入 1392 tokens。完整报告见 `项目文档/03-评测与数据/测试报告.md`。
 
 
 ### D1 实测结论（2026-11-06）
@@ -42,7 +42,7 @@
 | 视觉时延 / token | 4.1~5.6 s；prompt ≈ 990，completion ≈ 220 |
 | OCR 读表 | ✅ 814~929 ms，准确读出 `0.85 MPa` |
 
-探针暴露并已修正 3 个缺陷（详见 `config/models.yaml` 的 `known_issues`）：
+探针暴露并已修正 3 个缺陷（详见 `产品代码/数据与知识/config/models.yaml` 的 `known_issues`）：
 **示例值被照抄**、**bbox 是 0~1000 相对坐标**、**置信度普遍过高**。
 
 
@@ -56,18 +56,18 @@ uv sync --dev
 cp .env.example .env && open .env   # 填 MAAS_API_KEY
 
 # 3. 一键启动（后端 + 前端）
-./scripts/dev/dev_all.sh
+./产品代码/数据与知识/scripts/dev/dev_all.sh
 #    前端 http://127.0.0.1:5173     后端 http://127.0.0.1:8000/docs
-#    只起后端：./scripts/dev/dev.sh
+#    只起后端：./产品代码/数据与知识/scripts/dev/dev.sh
 
 # 4. 另开一个终端：冒烟测试（建任务→上传→判定→证据→复核→统计→导出）
-uv run python scripts/eval/smoke_api.py --base http://127.0.0.1:8000 \
-  --image 'assets/样本图-旧4类/HZ-06_应急出口堵塞_05_0001.jpg'
+uv run python 产品代码/数据与知识/scripts/eval/smoke_api.py --base http://127.0.0.1:8000 \
+  --image '产品代码/数据与知识/assets/样本图-旧4类/HZ-06_应急出口堵塞_05_0001.jpg'
 
 # 5. 其他
 uv run pytest                        # 后端、契约、流水线及端到端测试
-uv run python scripts/eval/probe_maas.py  # 千炼接口探针
-uv run python scripts/eval/eval_maas.py --per-class 5   # 真实图小样本评估
+uv run python 产品代码/数据与知识/scripts/eval/probe_maas.py  # 千炼接口探针
+uv run python 产品代码/数据与知识/scripts/eval/eval_maas.py --per-class 5   # 真实图小样本评估
 ```
 
 ### 前端页面（React 18 + Vite + TS + AntD 5）
@@ -100,41 +100,31 @@ uv run python scripts/eval/eval_maas.py --per-class 5   # 真实图小样本评�
 ### 45 项试点（CI-06 法兰 / CI-11 防爆电气）
 
 - 开关：`CHECK_ITEMS_PILOT=true|false`（见 `.env.example`）
-- 配置：`config/pilot_check_items.yaml`、`config/baseline_criteria.yaml`
+- 配置：`产品代码/数据与知识/config/pilot_check_items.yaml`、`产品代码/数据与知识/config/baseline_criteria.yaml`
 - 一帧最多 9 个子项调用，每个子项独立一条事件；`/api/v1/tasks/{id}` 的 frame 新增 `events` 数组
 - 事件新增 `check_item_code` / `sub_item_code` / `check_item_name` / `detection_mode`
-- 详细说明：`docs/04-对接与交付/试点接入-45项-CI06-CI11.md`
+- 详细说明：`项目文档/04-对接与交付/试点接入-45项-CI06-CI11.md`
 - 当前只接入 2/45 项；其余 43 项仍 `enabled: false`
 
 
 ## 目录结构
 
-前后端构建入口分别在 `product/frontend/` 和仓库根目录。后端与 Agent 共用一个 Python 包，接口契约跟随包版本维护。
-
 ```text
-product/
-  frontend/                     对话、任务、看板、统计及前端依赖锁
-  backend/
-    src/chem_inspect/
-      api/                      API、对话及平台接入
-      contracts/                共享接口模型
-      llm/                      模型接口与服务适配
-      pipeline.py               单图 Agent 编排
-      db.py                     数据库表和迁移
-    tests/                      后端、契约及端到端测试
-config/                         检查目录、规则、判据、点位、量程和模型配置
-assets/                         可共享演示图与本地外部素材
-scripts/                        开发、数据整理、评测和制图
-deployment/
-  desktop/                      原生窗口入口、PyInstaller、DMG 和 Inno Setup
-  release/                      安装管理、打包、自检和校验和
-.github/workflows/              macOS 与 Windows 构建
-docs/                           架构、进度、评测、接口和交接
-deliverables/                   交付说明和本地交付产物
-install.* / start.* / stop.*    根目录启动入口，适用于源码和交付包
+产品代码/
+  前端/                    页面与前端依赖
+  后端/                    API、Agent 编排、接口契约和测试
+  数据与知识/              判据、配置、演示素材及数据处理脚本
+部署与发布/
+  desktop/                 桌面应用入口和打包配置
+  release/                 安装管理、交付与自检
+  交付产物/                交付说明与本地构建产物
+项目文档/                  方案、流程图、评测与接口文档
+本地私有/                  测试集、原始资料、运行数据和凭据
+工作区/                    个人工作资料
+.github/workflows/         GitHub 构建工作流
 ```
 
-运行数据、日志、凭据、本地测试照片与私有资料留在本机。协作规则见 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [AGENTS.md](AGENTS.md)，团队交接与文档入口见 [docs/README.md](docs/README.md)。
+Agent 和接口契约位于后端 Python 包中。共享配置位于 `产品代码/数据与知识/config/`。
 
 ## 网关切换：千炼 ｜ opencode-go
 
@@ -157,20 +147,20 @@ OPENCODE_OCR_MODEL=qwen3.8-flash
 - 必须带 `User-Agent: opencode/0.15.0`，否则 Cloudflare 返回 `403 error code: 1010`；
 - 必须带 `x-opencode-session`，否则网关返回 `400 MissingSessionID`。
 
-`config/pilot_check_items.yaml` 与判据不变，换的只是底层模型。
+`产品代码/数据与知识/config/pilot_check_items.yaml` 与判据不变，换的只是底层模型。
 
 ## 打包交付（Mac + Windows 同一个包）
 
 ```bash
-./deployment/release/build_release.sh          # 版本号取自 pyproject.toml
-./deployment/release/build_release.sh 0.1.1    # 或指定版本
+./部署与发布/release/build_release.sh          # 版本号取自 pyproject.toml
+./部署与发布/release/build_release.sh 0.1.1    # 或指定版本
 ```
 
 产物：`dist/chem-inspect-v<版本>-mvp.tar.gz`（macOS，保留可执行位）、`.zip`（Windows 资源管理器直接解压）、`SHA256SUMS`
 
 构建脚本会自动完成：前端预构建 → 白名单拷贝（**不含 `.env`/`data/`/`node_modules`**）→ 自检（文件齐全、无演示库、无明文 Key）→ 双格式压缩 → 校验和。
 
-交付包根目录提供 `交付说明.md`，源文件见 [交付说明](docs/04-对接与交付/交付说明.md)；脚本层统一由 `deployment/release/manage.py` 驱动，Mac 用 `*.sh`，Windows 用 `*.bat/*.ps1`。
+交付包根目录提供 `交付说明.md`，源文件见 [交付说明](项目文档/04-对接与交付/交付说明.md)；脚本层统一由 `部署与发布/release/manage.py` 驱动，Mac 用 `*.sh`，Windows 用 `*.bat/*.ps1`。
 
 > 运行期**不需要 Node**（前端已构建并由后端托管），也**不需要 nginx**（单端口 8000）。
 > 目标机没有 Python 3.11+ 时，安装脚本会用 uv 自动拉一个（需联网）。
@@ -180,16 +170,16 @@ OPENCODE_OCR_MODEL=qwen3.8-flash
 **macOS：一条命令，本地只留一份**
 
 ```bash
-bash deployment/desktop/install_app.sh          # 版本号取自 pyproject.toml
-bash deployment/desktop/install_app.sh 0.2.1    # 或指定版本
+bash 部署与发布/desktop/install_app.sh          # 版本号取自 pyproject.toml
+bash 部署与发布/desktop/install_app.sh 0.2.1    # 或指定版本
 ```
 
 脚本做四件事，跑完仓库里**不残留 build/ dist/**：
 
 | 步骤 | 动作 |
 |---|---|
-| 1 | `pyinstaller deployment/desktop/chem.spec` → `build/dist/化工巡检.app`（临时） |
-| 2 | `deployment/desktop/make_dmg.sh` → `~/Applications/化工巡检-v<版本>-<arch>.dmg` |
+| 1 | `pyinstaller 部署与发布/desktop/chem.spec` → `build/dist/化工巡检.app`（临时） |
+| 2 | `部署与发布/desktop/make_dmg.sh` → `~/Applications/化工巡检-v<版本>-<arch>.dmg` |
 | 3 | 退掉老进程 → `mv` 覆盖 `~/Applications/化工巡检.app`（**mv 不 cp**，避免两份） |
 | 4 | `rm -rf build dist` |
 
@@ -201,29 +191,29 @@ bash deployment/desktop/install_app.sh 0.2.1    # 或指定版本
 ```
 
 > 约定：不在桌面/文稿放第二份 App 或 dmg，也不长期保留 `build/`、`dist/`。
-> 需要单独打 dmg 时可只跑 `bash deployment/desktop/make_dmg.sh`（前置：`build/dist/化工巡检.app` 已存在）。
+> 需要单独打 dmg 时可只跑 `bash 部署与发布/desktop/make_dmg.sh`（前置：`build/dist/化工巡检.app` 已存在）。
 
 **Windows 安装包（必须在 Windows 上）**
 
 ```bash
-uv run pyinstaller deployment/desktop/chem.spec --noconfirm --distpath build\dist --workpath build\work
+uv run pyinstaller 部署与发布/desktop/chem.spec --noconfirm --distpath build\dist --workpath build\work
 choco install innosetup -y
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" deployment\desktop\setup.iss   # → 化工巡检-Setup-<版本>.exe
+"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" 部署与发布\desktop\setup.iss   # → 化工巡检-Setup-<版本>.exe
 ```
 
 **CI**：`.github/workflows/desktop.yml` —— 只在打 tag 时触发，三平台并行（macOS arm64 / macOS x86_64 / Windows），每个平台都会先跑一次「冻结包启动自检」再出包，最后汇总到 GitHub Release。
 
 | 关键设计 | 说明 |
 |---|---|
-| 数据与资源分离 | 打包后数据写 `~/Library/Application Support/ChemInspect`（Win: `%APPDATA%\ChemInspect`），bundle 内只读，见 `product/backend/src/chem_inspect/paths.py` |
-| 同进程跑服务 | `deployment/desktop/launcher.py` 用 `uvicorn.Server` + 后台线程，关窗口即结束，无孤儿进程 |
+| 数据与资源分离 | 打包后数据写 `~/Library/Application Support/ChemInspect`（Win: `%APPDATA%\ChemInspect`），bundle 内只读，见 `产品代码/后端/src/chem_inspect/paths.py` |
+| 同进程跑服务 | `部署与发布/desktop/launcher.py` 用 `uvicorn.Server` + 后台线程，关窗口即结束，无孤儿进程 |
 | Key 不外带 | 首次启动弹窗输入，存用户目录 `config.json`（600），**不打进二进制、不进 git** |
-| 签名现状 | 未购买证书：mac 仅 ad-hoc 签名，Windows 无签名 → 首次打开需"右键打开 / 仍要运行"，见 `deployment/desktop/首次打开说明.txt` |
+| 签名现状 | 未购买证书：mac 仅 ad-hoc 签名，Windows 无签名 → 首次打开需"右键打开 / 仍要运行"，见 `部署与发布/desktop/首次打开说明.txt` |
 
 ## 三条硬约定（改动需走评审）
 
 1. **契约冻结**：`contracts/models.py` 只允许向后兼容地新增可选字段；`schema_version` 同步递增。
-2. **等级与条款不由模型决定**：`level`、`sop_ref` 只能来自 `config/hazard_rules.yaml` 与 `config/hazard_taxonomy.yaml`。
+2. **等级与条款不由模型决定**：`level`、`sop_ref` 只能来自 `产品代码/数据与知识/config/hazard_rules.yaml` 与 `产品代码/数据与知识/config/hazard_taxonomy.yaml`。
 3. **无证据不入库**：`verdict.evidence_crop_uri` 为空的事件不得进入看板，只能转人工。
 
 ## 安全提示

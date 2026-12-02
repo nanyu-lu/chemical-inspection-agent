@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: "20"
           cache: npm
-          cache-dependency-path: product/frontend/package-lock.json
+          cache-dependency-path: 产品代码/前端/package-lock.json
 
       - uses: astral-sh/setup-uv@v3
         with:
@@ -30,10 +30,10 @@ jobs:
         run: uv sync --frozen --no-dev --group build
 
       - name: 构建前端
-        run: cd product/frontend && npm ci --no-audit --no-fund && npm run build
+        run: cd 产品代码/前端 && npm ci --no-audit --no-fund && npm run build
 
       - name: PyInstaller 打包
-        run: uv run pyinstaller deployment/desktop/chem.spec --noconfirm --distpath build/dist --workpath build/work
+        run: uv run pyinstaller 部署与发布/desktop/chem.spec --noconfirm --distpath build/dist --workpath build/work
 
       - name: 冻结包启动自检（Mock 模式）
         run: |
@@ -61,7 +61,7 @@ jobs:
       - name: 生成 dmg
         env:
           CHEM_INSPECT_DMG_DIR: dist
-        run: bash deployment/desktop/make_dmg.sh
+        run: bash 部署与发布/desktop/make_dmg.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -79,7 +79,7 @@ jobs:
         with:
           node-version: "20"
           cache: npm
-          cache-dependency-path: product/frontend/package-lock.json
+          cache-dependency-path: 产品代码/前端/package-lock.json
 
       - uses: astral-sh/setup-uv@v3
         with:
@@ -91,12 +91,12 @@ jobs:
       - name: 构建前端
         shell: pwsh
         run: |
-          cd product/frontend
+          cd 产品代码/前端
           npm ci --no-audit --no-fund
           npm run build
 
       - name: PyInstaller 打包
-        run: uv run pyinstaller deployment/desktop/chem.spec --noconfirm --distpath build/dist --workpath build/work
+        run: uv run pyinstaller 部署与发布/desktop/chem.spec --noconfirm --distpath build/dist --workpath build/work
 
       - name: 冻结包启动自检（Mock 模式）
         shell: pwsh
@@ -145,7 +145,7 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 ISCC.exe" }
-          & $iscc "deployment\desktop\setup.iss"
+          & $iscc "部署与发布\desktop\setup.iss"
 
       - uses: actions/upload-artifact@v4
         with:

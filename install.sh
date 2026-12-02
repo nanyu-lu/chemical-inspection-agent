@@ -13,4 +13,4 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 
-exec "$PY" deployment/release/manage.py install "$@"
+exec "$PY" 部署与发布/release/manage.py install "$@"

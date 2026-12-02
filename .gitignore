@@ -17,12 +17,12 @@ dist/
 build/
 
 # --- runtime ---
-/data/
-!/data/.gitkeep
-/logs/
+/data
+!/data.gitkeep
+/logs
 
 # --- 第三方资料（体积大，不入库；测试图片已单独抽取）---
-assets/业主文档/
+产品代码/数据与知识/assets/业主文档
 
 # --- node ---
 node_modules/
@@ -32,7 +32,7 @@ node_modules/
 
 
 # --- 交付产物（体积大，本地保留；README 入库）---
-deliverables/2026-*
+部署与发布/交付产物/2026-*
 
 # 用户目录下的密钥文件
 config.json
@@ -40,3 +40,6 @@ config.json
 # --- 本地测试照片与助手工作记录 ---
 /测试文件夹集/
 /.workbuddy/
+
+/本地私有/
+/工作区/
