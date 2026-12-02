@@ -39,7 +39,7 @@ copy() {
 
 for item in \
   src config scripts tools docs \
-  pyproject.toml uv.lock .python-version .env.example README.md 交付说明.md \
+  pyproject.toml uv.lock .python-version .env.example README.md AGENTS.md CONTRIBUTING.md \
   install.sh start.sh stop.sh healthcheck.sh \
   install.ps1 start.ps1 stop.ps1 \
   install.bat start.bat stop.bat \
@@ -47,6 +47,8 @@ for item in \
 do
   copy "$item"
 done
+
+cp "docs/04-对接与交付/交付说明.md" "$STAGE/交付说明.md"
 
 mkdir -p "$STAGE/web"
 cp -R web/dist "$STAGE/web/dist"

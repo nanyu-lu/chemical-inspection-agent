@@ -22,10 +22,9 @@ datas = [
     (str(PROJECT / "config"), "config"),
     (str(PROJECT / "packaging" / "首次打开说明.txt"), "."),
 ]
-for extra in ("交付说明.md",):
-    candidate = PROJECT / extra
-    if candidate.exists():
-        datas.append((str(candidate), "."))
+delivery_guide = PROJECT / "docs" / "04-对接与交付" / "交付说明.md"
+if delivery_guide.exists():
+    datas.append((str(delivery_guide), "."))
 test_images = PROJECT / "assets" / "样本图-旧4类"
 if test_images.exists():
     datas.append((str(test_images), "测试图片"))

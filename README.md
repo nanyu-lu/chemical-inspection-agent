@@ -109,6 +109,8 @@ uv run python scripts/eval/eval_maas.py --per-class 5   # 真实图小样本评�
 
 ## 目录结构
 
+协作约定见 [CONTRIBUTING.md](CONTRIBUTING.md)，自动化协作指引见 [AGENTS.md](AGENTS.md)。产品代码按 Python 与前端工具链分布在 `src/chem_inspect/` 和 `web/`。部署与发布入口在 `packaging/`、`scripts/release/` 和根目录启动脚本。完整文档索引见 [docs/README.md](docs/README.md)。
+
 ```
 config/
   models.yaml            千炼模型与接口事实（探测结果回填）
@@ -203,7 +205,7 @@ OPENCODE_OCR_MODEL=qwen3.8-flash
 
 构建脚本会自动完成：前端预构建 → 白名单拷贝（**不含 `.env`/`data/`/`node_modules`**）→ 自检（文件齐全、无演示库、无明文 Key）→ 双格式压缩 → 校验和。
 
-包内使用方式（给评委）：见 `交付说明.md`；脚本层统一由 `tools/manage.py` 驱动，Mac 用 `*.sh/.bat`，Windows 用 `*.bat/*.ps1`。
+交付包根目录提供 `交付说明.md`，源文件见 [交付说明](docs/04-对接与交付/交付说明.md)；脚本层统一由 `tools/manage.py` 驱动，Mac 用 `*.sh/.bat`，Windows 用 `*.bat/*.ps1`。
 
 > 运行期**不需要 Node**（前端已构建并由后端托管），也**不需要 nginx**（单端口 8000）。
 > 目标机没有 Python 3.11+ 时，安装脚本会用 uv 自动拉一个（需联网）。
