@@ -3,7 +3,7 @@
 一次性/运维脚本，按**用途**分目录。全部用 `uv run python scripts/<目录>/<脚本>.py` 跑（`.sh` 用 `bash`）。
 脚本内部用 `ROOT = Path(__file__).resolve().parents[2]` 定位仓库根，移动位置时注意层级。
 
-> 日常运行/部署不用这里的脚本：开发启动看 `scripts/dev/`，发行打包看 `scripts/release/`，
+> 日常运行/部署不用这里的脚本：开发启动看 `scripts/dev/`，发行打包看 `deployment/release/`，
 > 最终用户看仓库根目录的 `install.*` / `start.*`。
 
 ## data/ —— 数据集采集、清洗、构建

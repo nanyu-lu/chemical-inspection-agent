@@ -43,7 +43,7 @@ def facts(title, source, *rows, accent=BLUE):
 
 ENTRY = facts(
     "01  接收一张巡检图",
-    "web/src/pages/ChatPage.tsx  ·  src/chem_inspect/api/conversation.py  ·  api/app.py",
+    "product/frontend/src/pages/ChatPage.tsx  ·  product/backend/src/chem_inspect/api/conversation.py  ·  api/app.py",
     "桌面对话支持选择文件、Ctrl/⌘+V 粘贴、整块对话区拖入。后端校验点位、必填模型字段、文件大小和可解码性。对话每条消息最多 10 张，每张上限 20 MiB。",
     "当前桌面默认使用通用巡检点位 GENERAL。任务接口也可上传帧，按同任务 SHA-256 去重。三方固定算法接口 /detect_single 见 13。",
 )
@@ -155,7 +155,7 @@ OUTPUTS = (
 )
 REVIEW = facts(
     "12  专家复核、结果修正与样本回流",
-    "web/src/pages/BoardPage.tsx  ·  api/app.py  ·  worker.py · reviewed_samples",
+    "product/frontend/src/pages/BoardPage.tsx  ·  api/app.py  ·  worker.py · reviewed_samples",
     "管理员在隐患看板查证据、确认或驳回，记录理由和备注。确认样本与明确标注误报的样本可作为后续现场正反例，在 08A 作对照。",
     "补拍或重试回到 01。确认应纳入目录的新问题进入下面的离线样本整理和判据更新。",
     accent=PURPLE,
@@ -354,7 +354,7 @@ class Diagram:
         self.y = self.paragraph(
             MARGIN, self.y + 23,
             "阅读方式：竖向箭头表示处理顺序，横向分支表示同一决策的不同去向或并行任务。分支中的编号指回对应节点。"
-            "  ·  后端文件名以 src/chem_inspect 为根，前端文件名以 web/src 为根。数据脚本未重复写 scripts/data 前缀。",
+            "  ·  后端文件名以 product/backend/src/chem_inspect 为根，前端文件名以 product/frontend/src 为根。数据脚本未重复写 scripts/data 前缀。",
             25, SLAB, LIGHT,
         ) + 62
 

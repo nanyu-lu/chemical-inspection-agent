@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """45 项第一批 · VL 基线评测（试点 4 组）。
 
-只做评测，不碰 src/ 与 web/src/：模型调用走现有 MaasClient，图像预处理复用
+只做评测，不碰 src/ 与 product/frontend/src/：模型调用走现有 MaasClient，图像预处理复用
 chem_inspect.imaging（与生产一致：长边压到 1280）。判据来自 config/baseline_criteria.yaml。
 
 口径（重要，写进报告）
@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "product" / "backend" / "src"))
 
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError

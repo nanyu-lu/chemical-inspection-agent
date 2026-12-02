@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "product" / "backend" / "src"))
 
 from chem_inspect.contracts import MeterReading, VLJudgeOutput
 from chem_inspect.llm.maas import MaasClient, MaasError

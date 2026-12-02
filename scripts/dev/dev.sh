@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 本地一键启动（MVP）：安装依赖 + 启动 API（含后台 worker）
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 # 本机 uv 装在 ~/Library/Python/3.9/bin，其他环境可删掉这一行
 export PATH="$HOME/Library/Python/3.9/bin:$PATH"

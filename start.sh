@@ -13,4 +13,4 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 
-exec "$PY" tools/manage.py start "$@"
+exec "$PY" deployment/release/manage.py start "$@"

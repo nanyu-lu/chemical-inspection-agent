@@ -4,9 +4,9 @@
 只用标准库，不依赖项目依赖，因此在 `uv sync` 之前也能跑。
 
 用法：
-    python scripts/release/preflight.py
-    python scripts/release/preflight.py --online      # 额外验证一次真实接口调用
-    python scripts/release/preflight.py --port 8000
+    python deployment/release/preflight.py
+    python deployment/release/preflight.py --online      # 额外验证一次真实接口调用
+    python deployment/release/preflight.py --port 8000
 """
 
 from __future__ import annotations
@@ -81,11 +81,11 @@ def main() -> int:
     report(FAIL if missing else PASS, "配置文件", "缺少：" + ", ".join(missing) if missing else "齐全",
            hard=True)
 
-    dist_index = ROOT / "web" / "dist" / "index.html"
+    dist_index = ROOT / "product" / "frontend" / "dist" / "index.html"
     if dist_index.exists():
-        report(PASS, "前端构建产物", "web/dist/index.html")
+        report(PASS, "前端构建产物", "product/frontend/dist/index.html")
     else:
-        report(WARN, "前端构建产物", "缺少 web/dist（只能访问 API，无法打开页面）")
+        report(WARN, "前端构建产物", "缺少 product/frontend/dist（只能访问 API，无法打开页面）")
 
     # 3. 数据目录可写
     data_dir = ROOT / "data"

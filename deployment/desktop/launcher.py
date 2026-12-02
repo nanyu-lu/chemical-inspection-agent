@@ -24,9 +24,9 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT / "src"))
+if not getattr(sys, "frozen", False):
+    project = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(project / "product" / "backend" / "src"))
 
 from chem_inspect.credentials import load_api_key, mask, save_api_key
 from chem_inspect.paths import APP_DISPLAY_NAME, ensure_dirs, logs_dir

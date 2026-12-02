@@ -26,7 +26,6 @@ assets/业主文档/
 
 # --- node ---
 node_modules/
-web/dist/
 
 # --- mac ---
 .DS_Store

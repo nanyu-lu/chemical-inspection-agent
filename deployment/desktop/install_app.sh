@@ -6,16 +6,16 @@
 #   ~/Applications/化工巡检-v<版本>-<arch>.dmg    ← 唯一安装包
 #   build/ dist/ 只作为过程中转，跑完即删。
 #
-# 用法：bash packaging/install_app.sh [版本号]
+# 用法：bash deployment/desktop/install_app.sh [版本号]
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 APP_NAME="化工巡检"
 DEST="${HOME}/Applications/${APP_NAME}.app"
 BUILD_APP="build/dist/${APP_NAME}.app"
 
 echo "▶ 1/4 PyInstaller 构建中…"
-uv run pyinstaller packaging/chem.spec --noconfirm \
+uv run pyinstaller deployment/desktop/chem.spec --noconfirm \
   --distpath build/dist --workpath build/work >/dev/null
 
 if [ ! -d "$BUILD_APP" ]; then
@@ -24,7 +24,7 @@ if [ ! -d "$BUILD_APP" ]; then
 fi
 
 echo "▶ 2/4 生成 dmg（先做，才能用构建目录里的 .app）"
-bash packaging/make_dmg.sh "$@"
+bash deployment/desktop/make_dmg.sh "$@"
 
 echo "▶ 3/4 覆盖安装到 ${DEST}"
 mkdir -p "${HOME}/Applications"

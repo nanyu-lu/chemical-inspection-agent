@@ -6,7 +6,7 @@
   Windows→ build/dist/ChemInspect/ChemInspect.exe
 
 打包后会走 sys.frozen 分支：
-  资源在 bundle 内（只读），数据写到用户目录（见 src/chem_inspect/paths.py）
+  资源在 bundle 内（只读），数据写到用户目录（见 product/backend/src/chem_inspect/paths.py）
 """
 
 import sys
@@ -14,13 +14,13 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
-ROOT = Path(SPECPATH).resolve()                  # packaging/
-PROJECT = ROOT.parent                            # 项目根
+ROOT = Path(SPECPATH).resolve()                  # deployment/desktop/
+PROJECT = ROOT.parents[1]
 
 datas = [
-    (str(PROJECT / "web" / "dist"), "web/dist"),
+    (str(PROJECT / "product" / "frontend" / "dist"), "web/dist"),
     (str(PROJECT / "config"), "config"),
-    (str(PROJECT / "packaging" / "首次打开说明.txt"), "."),
+    (str(ROOT / "首次打开说明.txt"), "."),
 ]
 delivery_guide = PROJECT / "docs" / "04-对接与交付" / "交付说明.md"
 if delivery_guide.exists():
@@ -51,8 +51,8 @@ hiddenimports += [
 datas += collect_data_files("webview")
 
 a = Analysis(
-    [str(PROJECT / "tools" / "launcher.py")],
-    pathex=[str(PROJECT / "src")],
+    [str(ROOT / "launcher.py")],
+    pathex=[str(PROJECT / "product" / "backend" / "src")],
     binaries=[],
     datas=datas,
     hiddenimports=hiddenimports,

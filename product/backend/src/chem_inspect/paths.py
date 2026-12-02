@@ -24,7 +24,7 @@ def is_frozen() -> bool:
 
 def project_root() -> Path:
     """源码根目录（仅开发态有意义）。"""
-    return Path(__file__).resolve().parents[2]
+    return Path(__file__).resolve().parents[4]
 
 
 def app_home() -> Path:
@@ -49,6 +49,13 @@ def resources_root() -> Path:
         meipass = getattr(sys, "_MEIPASS", None)
         return Path(meipass) if meipass else Path(sys.executable).resolve().parent
     return project_root()
+
+
+def frontend_dist() -> Path:
+    """定位源码构建产物或桌面包内的前端资源。"""
+    if is_frozen():
+        return resources_root() / "web" / "dist"
+    return project_root() / "product" / "frontend" / "dist"
 
 
 def data_dir() -> Path:

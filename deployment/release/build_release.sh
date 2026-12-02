@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # 构建交付包（Mac + Windows 同一个包）：前端预构建 + 白名单拷贝 + 双格式压缩 + 自检
 #
-#   ./scripts/release/build_release.sh            # 版本号取自 pyproject.toml
-#   ./scripts/release/build_release.sh 0.1.1      # 指定版本号
+#   ./deployment/release/build_release.sh            # 版本号取自 pyproject.toml
+#   ./deployment/release/build_release.sh 0.1.1      # 指定版本号
 #
 # 产物：
 #   dist/chem-inspect-v<版本>-mvp.tar.gz   （macOS / Linux，保留可执行位）
 #   dist/chem-inspect-v<版本>-mvp.zip      （Windows，资源管理器可直接解压）
 #   dist/SHA256SUMS
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 VERSION="${1:-$(python3 -c "import re,pathlib;print(re.search(r'version\s*=\s*\"([^\"]+)\"', pathlib.Path('pyproject.toml').read_text(encoding='utf-8')).group(1))")}"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo nogit)"
@@ -21,11 +21,11 @@ echo "▶ 版本 ${VERSION}（commit ${COMMIT}）"
 
 # ---------------------------------------------------------------- 1. 前端构建
 echo "▶ 构建前端…"
-(cd web && if [ -d node_modules ]; then npm run build; else npm ci --no-audit --no-fund && npm run build; fi)
+(cd product/frontend && if [ -d node_modules ]; then npm run build; else npm ci --no-audit --no-fund && npm run build; fi)
 
 # ---------------------------------------------------------------- 2. 暂存（白名单）
 echo "▶ 拷贝文件…"
-rm -rf build "dist/${NAME}.tar.gz" "dist/${NAME}.zip"
+rm -rf "$STAGE" "dist/${NAME}.tar.gz" "dist/${NAME}.zip"
 mkdir -p "$STAGE"
 
 copy() {
@@ -38,7 +38,7 @@ copy() {
 }
 
 for item in \
-  src config scripts tools docs \
+  product/backend/src config scripts deployment/release docs \
   pyproject.toml uv.lock .python-version .env.example README.md AGENTS.md CONTRIBUTING.md \
   install.sh start.sh stop.sh healthcheck.sh \
   install.ps1 start.ps1 stop.ps1 \
@@ -50,8 +50,7 @@ done
 
 cp "docs/04-对接与交付/交付说明.md" "$STAGE/交付说明.md"
 
-mkdir -p "$STAGE/web"
-cp -R web/dist "$STAGE/web/dist"
+copy product/frontend/dist
 mkdir -p "$STAGE/data"
 cp -f data/.gitkeep "$STAGE/data/" 2>/dev/null || true
 
@@ -71,8 +70,8 @@ EOF
 # ---------------------------------------------------------------- 4. 自检
 echo "▶ 自检…"
 fail=0
-for must in pyproject.toml uv.lock src/chem_inspect/api/app.py web/dist/index.html \
-            config/hazard_rules.yaml install.sh start.bat tools/manage.py VERSION 交付说明.md; do
+for must in pyproject.toml uv.lock product/backend/src/chem_inspect/api/app.py product/frontend/dist/index.html \
+            config/hazard_rules.yaml install.sh start.bat deployment/release/manage.py VERSION 交付说明.md; do
   [ -e "$STAGE/$must" ] || { echo "  ✗ 缺少 $must"; fail=1; }
 done
 [ -e "$STAGE/.env" ] && { echo "  ✗ 包里出现了 .env（含密钥）"; fail=1; }
@@ -87,10 +86,10 @@ echo "  ✓ 文件齐全 / 无 .env / 无演示库 / 无密钥明文"
 echo "▶ 压缩…"
 mkdir -p dist
 tar -czf "dist/${NAME}.tar.gz" -C build "$NAME"
-python3 scripts/release/pack_zip.py "$STAGE" "dist/${NAME}.zip"
+python3 deployment/release/pack_zip.py "$STAGE" "dist/${NAME}.zip"
 
 # ---------------------------------------------------------------- 6. 校验和
-python3 scripts/release/write_sha.py "$NAME"
+python3 deployment/release/write_sha.py "$NAME"
 
 echo ""
 echo "✅ 打包完成："

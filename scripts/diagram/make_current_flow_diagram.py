@@ -214,7 +214,7 @@ def main() -> int:
     code_lines = [
         "api/app.py（上传/任务/事件）  worker.py（领帧/多事件落库）  pipeline.py（judge_frame_multi）",
         "check_items.py（45 项装载/prompt）  rules.py（decide_sub_item）  service.py（持久化/统计）  db.py（迁移）",
-        "web/src/pages/TaskDetailPage.tsx（多事件）  BoardPage.tsx（看板）  StatsPage.tsx（统计）",
+        "product/frontend/src/pages/TaskDetailPage.tsx（多事件）  BoardPage.tsx（看板）  StatsPage.tsx（统计）",
     ]
     for idx, line in enumerate(code_lines):
         text(draw, (100, 2682 + idx * 34), line, 19, DIM)

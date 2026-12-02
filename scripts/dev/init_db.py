@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "product" / "backend" / "src"))
 
 from chem_inspect.db import init_db
 from chem_inspect.settings import get_settings

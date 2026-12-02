@@ -1,5 +1,5 @@
 ; Inno Setup 打包脚本（Windows）
-; 需要先执行：pyinstaller packaging\chem.spec  → build\dist\ChemInspect\
+; 需要先执行：pyinstaller deployment\desktop\chem.spec  → build\dist\ChemInspect\
 ; 产物：dist\chem-inspect-Setup-<版本>.exe
 
 #define MyAppName "化工巡检"
@@ -15,7 +15,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-OutputDir=..\dist
+OutputDir=..\..\dist
 OutputBaseFilename=chem-inspect-Setup-{#MyAppVersion}
 SetupIconFile=app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
@@ -39,7 +39,7 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务:"
 
 [Files]
-Source: "..\build\dist\ChemInspect\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\..\build\dist\ChemInspect\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

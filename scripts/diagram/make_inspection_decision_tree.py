@@ -485,7 +485,7 @@ def render(as_of="2026.11.29"):
             no=Box("返回业务失败", "业务码 500，转人工核查。", RED), join=False)
     f.finish(stop=True)
 
-    f.label(INSET, f.y, "代码路径简写以 src/chem_inspect 或 web/src 为根。图中置信度为模型自评，用于流程裁决。", 29, MUTED)
+    f.label(INSET, f.y, "代码路径简写以 product/backend/src/chem_inspect 或 product/frontend/src 为根。图中置信度为模型自评，用于流程裁决。", 29, MUTED)
     assert f.y + 100 < f.image.height
     assert f.forks >= 22
     print(f"{f.forks} decision nodes")

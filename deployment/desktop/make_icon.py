@@ -4,7 +4,7 @@
 设计：深蓝圆角底 + 白色盾牌 + 橙色警示三角 + 两条"巡检清单"线。
 只用 Pillow，跨平台可跑；ICNS 仅在 macOS 且存在 iconutil 时生成。
 
-用法：python packaging/make_icon.py
+用法：python deployment/desktop/make_icon.py
 """
 
 from __future__ import annotations

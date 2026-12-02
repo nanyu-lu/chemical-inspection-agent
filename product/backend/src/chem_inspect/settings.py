@@ -10,7 +10,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .contracts import NetworkMode
-from .paths import app_home, resources_root
+from .paths import app_home, frontend_dist, resources_root
 
 DEFAULT_BASE_URL = (
     "https://ws-8cl1ej8elduuovea.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
@@ -82,9 +82,9 @@ class Settings(BaseSettings):
     max_long_side: int = 1280   # 小目标（安全帽）需要足够分辨率，别压太狠
     video_fps: float = 0.5      # 视频抽帧频率（帧/秒）
 
-    # 前端托管（单端口交付：后端直接托管 web/dist）
+    # 前端托管（单端口交付）
     serve_web: bool = True
-    web_dist: Path = Field(default_factory=lambda: resources_root() / "web" / "dist")
+    web_dist: Path = Field(default_factory=frontend_dist)
     port: int = 8000
 
     # 路径：数据写用户目录（打包后可写），配置与前端从资源目录读

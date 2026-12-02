@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """跨平台管理脚本（macOS / Windows 通用）。
 
-    python tools/manage.py install [--api-key KEY] [--yes]
-    python tools/manage.py start   [--port 8000] [--no-open]
-    python tools/manage.py stop
-    python tools/manage.py status
+    python deployment/release/manage.py install [--api-key KEY] [--yes]
+    python deployment/release/manage.py start   [--port 8000] [--no-open]
+    python deployment/release/manage.py stop
+    python deployment/release/manage.py status
 
 设计原则：
 - 只用标准库，保证在 `uv sync` 之前就能跑（安装入口需要它）
@@ -29,7 +29,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 IS_WIN = os.name == "nt"
 DATA_DIR = ROOT / "data"
 LOG_DIR = ROOT / "logs"
@@ -221,7 +221,7 @@ def cmd_install(args: argparse.Namespace) -> int:
                 write_api_key(entered)
 
     info("运行自检…")
-    subprocess.call(uv + ["run", "python", "scripts/release/preflight.py"], cwd=ROOT)
+    subprocess.call(uv + ["run", "python", "deployment/release/preflight.py"], cwd=ROOT)
 
     print()
     info("安装完成，下一步启动服务：")
