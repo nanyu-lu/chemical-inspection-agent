@@ -88,7 +88,7 @@ jobs:
           enable-cache: true
 
       - name: 安装后端依赖
-        run: uv sync --frozen --no-dev --group build
+        run: uv sync --frozen --no-dev --no-editable --group build
 
       - name: 构建前端
         shell: pwsh
@@ -98,7 +98,7 @@ jobs:
           npm run build
 
       - name: PyInstaller 打包
-        run: uv run pyinstaller 部署与发布/desktop/chem.spec --noconfirm --distpath build/dist --workpath build/work
+        run: .\.venv\Scripts\pyinstaller.exe 部署与发布/desktop/chem.spec --noconfirm --distpath build/dist --workpath build/work
 
       - name: 冻结包启动自检（Mock 模式）
         shell: pwsh
@@ -147,7 +147,7 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 ISCC.exe" }
-          $version = uv run --no-sync python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"
+          $version = .\.venv\Scripts\python.exe -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"
           & $iscc "/DMyAppVersion=$version" "部署与发布\desktop\setup.iss"
 
       - uses: actions/upload-artifact@v4
