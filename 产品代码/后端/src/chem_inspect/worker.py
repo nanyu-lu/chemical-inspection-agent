@@ -13,17 +13,13 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 
 from sqlalchemy import select, update
 
-from .catalog import catalog_specs
-from .check_items import PilotCheckItems
 from .contracts import EngineInfo, FrameRef, HazardEvent, Verdict
 from .db import Event, Frame, Review, Task, session_scope
 from .imaging import load_image, to_jpeg
 from .llm.maas import MaasClient
-from .llm.mock import MockClient
 from .pipeline import JudgeOutcome, TraceList, judge_frame_multi
 from .reference_cases import pixel_digest, reference_cases
 from .roi import map_norm_bbox
@@ -115,30 +111,20 @@ class FrameWorker:
                 task = s.get(Task, frame.task_id)
                 point_id = task.point_id if task else ""
                 data = ctx.store.read_bytes(frame.uri)
-                point = ctx.points.get(point_id)
-                check_items, roi, meter = ctx.check_items, ctx.roi, ctx.meter
-                catalog = () if isinstance(ctx.client, MockClient) else catalog_specs(
-                    ctx.settings.config_dir / "sub_items_catalog.yaml"
-                )
+                catalog = ctx.catalog
                 samples = read_library(ctx.settings.data_dir) + reviewed_samples(s, ctx.store) if catalog else []
                 if catalog and samples:
                     catalog = catalog_with_candidates(samples, catalog)
                 crop_rect = None
+                codes = set()
+                scope = None
                 if frame.inspection_scope:
                     scope = json.loads(frame.inspection_scope)
                     codes = set(scope["codes"])
                     if codes:
-                        available = {x.sub_code: x for x in catalog}
-                        if check_items:
-                            available.update({x.sub_code: x for x in check_items.specs})
-                        specs = tuple(available[code] for code in sorted(codes) if code in available)
-                        if len(specs) != len(codes):
+                        catalog = tuple(spec for spec in catalog if spec.sub_code in codes)
+                        if len(catalog) != len(codes):
                             raise ValueError("指定检查项已不可用")
-                        if check_items is None:
-                            check_items = PilotCheckItems("catalog-v1", "pilot-v1", specs, 8, 4, prescreen=False)
-                        else:
-                            check_items = replace(check_items, specs=specs, prescreen=False)
-                        catalog = ()
                     if scope["region"]:
                         photo = load_image(data)
                         x1, y1, x2, y2 = scope["region"]
@@ -148,8 +134,6 @@ class FrameWorker:
                             max(int(y1 * photo.height) + 1, round(y2 * photo.height)),
                         )
                         data = to_jpeg(photo.crop(crop_rect))
-                        roi = None
-                    meter = None
 
                 ref = FrameRef(
                     task_id=frame.task_id,
@@ -175,7 +159,10 @@ class FrameWorker:
                         log.warning("trace 落库失败：%s", exc)
 
                 trace: TraceList = TraceList(flush)
-                candidate_specs = catalog or (check_items.specs if check_items else ())
+                trace.append({"step": "scope", "label": (
+                    scope.get("label") or "指定范围" if scope else "整图检查"
+                )})
+                candidate_specs = catalog
                 references = match_references(samples, candidate_specs)
                 client = ctx.client.for_inspection() if isinstance(ctx.client, MaasClient) else ctx.client
                 cases = reference_cases(ctx.settings.config_dir) if not frame.inspection_scope else {}
@@ -203,25 +190,24 @@ class FrameWorker:
                     outcomes.extend(judge_frame_multi(
                         data,
                         frame_ref=ref,
-                        point=point,
+
                         client=client,
                         rules=ctx.rules,
                         taxonomy=ctx.taxonomy,
                         store=ctx.store,
                         model=frame.requested_model or ctx.model,
-                        check_items=check_items,
                         network_mode=ctx.settings.network_mode,
                         long_side=ctx.settings.max_long_side,
                         quality_gate=ctx.settings.quality_gate_enabled,
-                        roi=roi,
-                        meter=meter,
                         verify_model=(
                             ctx.settings.active_verify_model
                             if ctx.settings.verify_enabled
                             else None
                         ),
+                        ocr_model=ctx.settings.active_ocr_model,
                         trace_sink=trace,
                         catalog=catalog,
+                        scoped_codes=bool(codes),
                         references=references,
                         explain_findings=bool(frame.inspection_scope),
                     ))
@@ -242,10 +228,11 @@ class FrameWorker:
                         "hazards": sum(event.is_hazard for event in stored),
                         "selected": [event.event_id for event in selected],
                     })
-                frame.trace_json = json.dumps(trace, ensure_ascii=False) if trace else None
+                list.append(trace, {"step": "inspection_saved"})
+                frame.trace_json = json.dumps(trace, ensure_ascii=False)
                 errors = [o.error for o in outcomes if not o.ok and o.error]
                 frame.status = "done" if all(o.ok for o in outcomes) else "failed"
-                frame.error = "; ".join(errors)[:500] or None
+                frame.error = "; ".join(dict.fromkeys(errors))[:500] or None
                 refresh_task(s, frame.task_id)
         except Exception as exc:  # noqa: BLE001 - 单帧失败不能拖垮 worker
             log.error("处理帧 %s 失败：%s\n%s", frame_id, exc, traceback.format_exc())

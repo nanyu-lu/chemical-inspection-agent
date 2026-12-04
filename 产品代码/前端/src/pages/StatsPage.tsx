@@ -31,7 +31,6 @@ export default function StatsPage() {
   }
 
   const typeRows = Object.entries(stats.by_hazard_type).sort((a, b) => b[1] - a[1])
-  const pointRows = Object.entries(stats.by_point).sort((a, b) => b[1] - a[1])
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -72,7 +71,7 @@ export default function StatsPage() {
       </Row>
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} lg={12}>
+        <Col xs={24}>
           <Card size="small" title="按隐患类别">
             {typeRows.length === 0 && <Typography.Text type="secondary">暂无数据</Typography.Text>}
             <Space direction="vertical" size={8} style={{ width: '100%' }}>
@@ -94,27 +93,6 @@ export default function StatsPage() {
           </Card>
         </Col>
 
-        <Col xs={24} lg={12}>
-          <Card size="small" title="按点位">
-            {pointRows.length === 0 && <Typography.Text type="secondary">暂无数据</Typography.Text>}
-            <Space direction="vertical" size={8} style={{ width: '100%' }}>
-              {pointRows.map(([point, count]) => (
-                <div key={point}>
-                  <Space>
-                    <span>{point}</span>
-                    <Typography.Text strong>{count}</Typography.Text>
-                  </Space>
-                  <Progress
-                    percent={Math.round((count / maxOf(stats.by_point)) * 100)}
-                    showInfo={false}
-                    size="small"
-                    strokeColor="#52c41a"
-                  />
-                </div>
-              ))}
-            </Space>
-          </Card>
-        </Col>
       </Row>
 
       <Card size="small" title="指标说明">

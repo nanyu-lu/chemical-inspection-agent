@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from chem_inspect.check_items import build_prescreen_prompt, load_pilot_check_items
+from chem_inspect.check_items import build_prescreen_prompt
 from chem_inspect.contracts import (
     Detection,
     EngineInfo,
@@ -39,7 +39,6 @@ from chem_inspect.storage import LocalBlobStore
 
 RULES = RuleSet.from_yaml(Path("产品代码/数据与知识/config/hazard_rules.yaml"))
 TAXONOMY = load_taxonomy(Path("产品代码/数据与知识/config/hazard_taxonomy.yaml"))
-PILOT = load_pilot_check_items(Path("产品代码/数据与知识/config"))
 
 
 def _image_bytes() -> bytes:
@@ -70,25 +69,10 @@ def _prescreen_json(*, present: list[str]) -> str:
     )
 
 
-def _run(tmp_path: Path, client: MockClient, trace: list[dict] | None = None):
-    assert PILOT is not None
-    return judge_frame_multi(
-        _image_bytes(),
-        frame_ref=_ref(),
-        point=None,
-        client=client,
-        rules=RULES,
-        taxonomy=TAXONOMY,
-        store=LocalBlobStore(tmp_path / "blobs"),
-        model="mock-vl",
-        check_items=PILOT,
-        trace_sink=trace,
-    )
 
 
 def test_prescreen_prompt_lists_anchors() -> None:
-    assert PILOT is not None
-    prompt = build_prescreen_prompt(PILOT.prescreen_anchors)
+    prompt = build_prescreen_prompt((("CI-06", "法兰"), ("CI-11", "防爆电气设备")))
     assert "预筛器" in prompt
     assert "CI-06" in prompt and "CI-11" in prompt
     assert "不判断缺陷" in prompt
@@ -104,50 +88,10 @@ def test_parse_prescreen_output_ignores_extra_fields() -> None:
     assert parsed.items[0].present is True
 
 
-def test_prescreen_skips_item_not_in_frame(tmp_path: Path) -> None:
-    """画面里只有法兰：防爆电气的 6 个子项一次都不调。"""
-    client = MockClient(prescreen_json=_prescreen_json(present=["CI-06"]))
-    trace: list[dict] = []
-    outcomes = _run(tmp_path, client, trace)
-
-    assert len(outcomes) == 3
-    assert {o.event.verdict.check_item_code for o in outcomes} == {"CI-06"}
-    # 1 次预筛 + 3 个子项
-    assert len(client.calls) == 4
-    dispatch = next(step for step in trace if step["step"] == "dispatch")
-    assert set(dispatch["sub_items"]) == {"6.11", "6.13", "6.9"}
-    prescreen = next(step for step in trace if step["step"] == "prescreen")
-    assert prescreen["kept"] == ["CI-06"]
-    assert prescreen["skipped"] == ["CI-11"]
 
 
-def test_prescreen_no_target_makes_no_further_calls(tmp_path: Path) -> None:
-    """画面里两个大类都没有：不硬找缺陷，出一条「无判定对象」转人工。"""
-    client = MockClient(prescreen_json=_prescreen_json(present=[]))
-    trace: list[dict] = []
-    outcomes = _run(tmp_path, client, trace)
-
-    assert len(client.calls) == 1
-    assert len(outcomes) == 1
-    verdict = outcomes[0].event.verdict
-    assert verdict.is_hazard is False
-    assert verdict.need_manual_review is True
-    assert verdict.reason.startswith("[预筛]")
-    assert outcomes[0].ok is True
-    assert any(step["step"] == "prescreen_skip" for step in trace)
 
 
-def test_prescreen_failure_falls_back_to_all_specs(tmp_path: Path) -> None:
-    """预筛解析失败不能把整帧判成「无目标」，必须退回全量判定。"""
-    client = MockClient(prescreen_json="not-json")
-    trace: list[dict] = []
-    outcomes = _run(tmp_path, client, trace)
-
-    assert len(outcomes) == 9
-    assert len(client.calls) == 1 + 9
-    prescreen = next(step for step in trace if step["step"] == "prescreen")
-    assert prescreen["ok"] is False
-    assert "JSONDecodeError" in prescreen["error"]
 
 
 def _hazard_outcome(
@@ -234,19 +178,6 @@ def test_arbitrate_containment_can_be_disabled() -> None:
     assert sum(1 for o in outcomes if o.event.verdict.is_hazard) == 2
 
 
-def test_prescreen_other_channel_emits_review_event(tmp_path: Path) -> None:
-    """清单外隐患：预筛 other_present=true → 出一条「清单外·待归类」转人工。"""
-    payload = {
-        "items": [{"code": "CI-06", "present": False, "reason": "画面里没有法兰"}],
-        "other_present": True,
-        "other_desc": "电缆桥架盖板缺失，左上角电缆裸露",
-    }
-    outcomes = _run(tmp_path, MockClient(prescreen_json=json.dumps(payload, ensure_ascii=False)))
-    others = [o for o in outcomes if "[清单外" in (o.event.verdict.reason or "")]
-    assert len(others) == 1
-    assert others[0].event.verdict.is_hazard is False
-    assert others[0].event.verdict.need_manual_review is True
-    assert "电缆桥架盖板缺失" in others[0].event.verdict.reason
 
 
 
@@ -271,25 +202,31 @@ def test_full_catalog_falls_back_to_open_inspection(tmp_path):
     from chem_inspect.llm.base import LLMResult
 
     catalog = catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml"))
-    assert len(catalog) == 586
-    assert len({spec.item_code for spec in catalog}) == 45
+    assert len(catalog) == 651
+    assert len({spec.item_code for spec in catalog}) == 54
 
     class Client(MockClient):
         def chat_vision(self, image, prompt, **kwargs):
-            if "只返回 JSON" in prompt and '"groups"' in prompt:
-                assert "CI-01" in prompt and "CI-45" in prompt
+            if '"dimensions"' in prompt or '"groups"' in prompt:
+                if '"dimensions"' in prompt:
+                    assert "CI-01" not in prompt and "人、机、料、环" in prompt
+                else:
+                    assert "CI-01" in prompt and "CI-54" in prompt
                 content = _scene(groups=[], text=[{"text": "测试水印", "kind": "overlay", "bbox": [0, 0, 200, 80]}])
+            elif prompt.startswith("只检查"):
+                assert "测试水印" in prompt
+                content = {"findings": []}
             else:
-                assert "测试水印" in prompt and "类别线索：[]" in prompt
+                assert "类别线索：[]" in prompt
                 content = {"findings": [{"title": "疑似固定异常", "evidence": "支架下方可见缺失固定件",
                                          "confidence": 0.8, "bbox": [200, 200, 500, 600]}]}
             return LLMResult(json.dumps(content), "stub", 1)
 
     trace = []
     outcomes = judge_frame_multi(
-        _image_bytes(), frame_ref=_ref(), point=None, client=Client(),
+        _image_bytes(), frame_ref=_ref(), client=Client(),
         rules=RULES, taxonomy=TAXONOMY, store=LocalBlobStore(tmp_path),
-        model="stub", check_items=PILOT, trace_sink=trace, catalog=catalog,
+        model="stub",  trace_sink=trace, catalog=catalog,
     )
     event = outcomes[0].event
     assert event.verdict.is_hazard and event.verdict.need_manual_review
@@ -298,7 +235,7 @@ def test_full_catalog_falls_back_to_open_inspection(tmp_path):
     assert any(entry["step"] == "open_inspection" for entry in trace)
 
 
-def test_catalog_checks_nonpilot_candidate_alongside_open_scan(tmp_path):
+def test_catalog_checks_candidate_alongside_open_scan(tmp_path):
     from threading import Event
 
     from chem_inspect.catalog import catalog_specs
@@ -308,7 +245,7 @@ def test_catalog_checks_nonpilot_candidate_alongside_open_scan(tmp_path):
 
     class Client(MockClient):
         def chat_vision(self, image, prompt, **kwargs):
-            if '"groups"' in prompt:
+            if '"groups"' in prompt or '"dimensions"' in prompt:
                 data = _scene(groups=["CI-02"], text=[])
             elif '"judgments"' in prompt:
                 assert open_started.wait(timeout=2), "开放识别应与目录筛选并行"
@@ -318,7 +255,8 @@ def test_catalog_checks_nonpilot_candidate_alongside_open_scan(tmp_path):
                                                   "bbox": [200, 200, 550, 650]}])
             elif '"findings"' in prompt:
                 open_started.set()
-                assert "爆破片" in prompt
+                if prompt.startswith("独立检查整张输入图"):
+                    assert "爆破片" in prompt
                 data = {"findings": []}
             else:
                 assert "正常对照案例" in prompt
@@ -328,9 +266,9 @@ def test_catalog_checks_nonpilot_candidate_alongside_open_scan(tmp_path):
 
     trace = []
     outcomes = judge_frame_multi(
-        _image_bytes(), frame_ref=_ref(), point=None, client=Client(),
+        _image_bytes(), frame_ref=_ref(), client=Client(),
         rules=RULES, taxonomy=TAXONOMY, store=LocalBlobStore(tmp_path),
-        model="stub", check_items=PILOT, trace_sink=trace,
+        model="stub",  trace_sink=trace,
         catalog=catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml")),
         references={"CI-02/2.8": [{"id": "sample", "batch": "测试", "label": "正常对照案例",
                                    "kind": "normal", "reviewed": "yes", "ocr": ""}]},
@@ -346,15 +284,15 @@ def test_open_scan_without_visible_anomaly_returns_normal_result(tmp_path):
 
     class Client(MockClient):
         def chat_vision(self, image, prompt, **kwargs):
-            body = _scene(groups=[], text=[]) if '"groups"' in prompt else {
+            body = _scene(groups=[], text=[]) if '"groups"' in prompt or '"dimensions"' in prompt else {
                 "findings": [], "limitation": "",
             }
             return LLMResult(json.dumps(body), "stub", 1)
 
     outcomes = judge_frame_multi(
-        _image_bytes(), frame_ref=_ref(), point=None, client=Client(),
+        _image_bytes(), frame_ref=_ref(), client=Client(),
         rules=RULES, taxonomy=TAXONOMY, store=LocalBlobStore(tmp_path),
-        model="stub", check_items=PILOT, catalog=catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml")),
+        model="stub",  catalog=catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml")),
     )
     assert len(outcomes) == 1
     verdict = outcomes[0].event.verdict
@@ -377,7 +315,7 @@ def test_overlapping_open_finding_requires_same_issue_to_merge():
     assert independent.event.verdict.is_hazard
 
 
-def test_batch_judgment_skips_redundant_calls_and_verifies_unique_findings(tmp_path, monkeypatch):
+def test_batch_judgment_uses_first_read_and_verifies_before_merging(tmp_path, monkeypatch):
     from threading import Barrier
 
     from chem_inspect.catalog import catalog_specs
@@ -386,11 +324,11 @@ def test_batch_judgment_skips_redundant_calls_and_verifies_unique_findings(tmp_p
 
     calls = []
     boxes = []
-    concurrent = Barrier(2, timeout=3)
+    concurrent = Barrier(3, timeout=3)
 
     class Client(MockClient):
         def chat_vision(self, image, prompt, **kwargs):
-            if '"groups"' in prompt:
+            if '"groups"' in prompt or '"dimensions"' in prompt:
                 calls.append("scan")
                 data = _scene(groups=["CI-02"], text=[])
             elif '"judgments"' in prompt:
@@ -399,6 +337,9 @@ def test_batch_judgment_skips_redundant_calls_and_verifies_unique_findings(tmp_p
                     {"code": "CI-02/2.8", "present": True, "confidence": 0.90,
                      "title": "裂纹", "evidence": "左侧可见裂纹", "bbox": [80, 100, 380, 450]},
                 ])
+            elif prompt.startswith("只检查"):
+                calls.append("fallback")
+                data = {"findings": []}
             elif '"findings"' in prompt:
                 calls.append("open")
                 data = {"findings": [
@@ -418,13 +359,13 @@ def test_batch_judgment_skips_redundant_calls_and_verifies_unique_findings(tmp_p
 
     monkeypatch.setattr("chem_inspect.pipeline.verify_bbox", verify)
     outcomes = judge_frame_multi(
-        _image_bytes(), frame_ref=_ref(), point=None, client=Client(),
+        _image_bytes(), frame_ref=_ref(), client=Client(),
         rules=RULES, taxonomy=TAXONOMY, store=LocalBlobStore(tmp_path),
-        model="stub", verify_model="verify", check_items=PILOT,
+        model="stub", verify_model="verify",
         catalog=catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml")),
     )
-    assert sorted(calls) == ["batch", "batch", "open", "scan"]
-    assert sorted(boxes) == [[80, 100, 380, 450], [600, 120, 930, 480]]
+    assert sorted(calls) == ["batch"] * 2 + ["fallback"] + ["open"] + ["scan"] * 2
+    assert sorted(boxes) == [[80, 100, 380, 450], [80, 100, 380, 450], [600, 120, 930, 480]]
     assert sum(outcome.event.verdict.is_hazard for outcome in outcomes) == 2
 
 
@@ -439,16 +380,18 @@ def test_catalog_routes_multiple_groups_and_retains_local_finding_after_conflict
 
     class Client(MockClient):
         def chat_vision(self, image, prompt, **kwargs):
-            if '"groups"' in prompt:
+            if '"groups"' in prompt or '"dimensions"' in prompt:
                 body = _scene(groups=["CI-02", "CI-06"], objects=[
                     {"kind": "person", "bbox": [100, 200, 200, 300]},
-                    {"kind": "pipe", "group": "CI-06", "bbox": [600, 600, 800, 800]},
+                    {"kind": "pipe", "bbox": [600, 600, 800, 800]},
                 ])
+                if '"object_groups"' in prompt:
+                    body["object_groups"] = {"1": "CI-06"}
             elif '"judgments"' in prompt:
                 assert ("CI-02/" in prompt) != ("CI-06/" in prompt)
                 checked_groups.append("CI-02" if "CI-02/" in prompt else "CI-06")
                 body = _complete_screen(prompt)
-            elif "逐人检查安全帽" in prompt:
+            elif prompt.startswith("这是从原始照片裁出的局部图") and "逐人检查安全帽" in prompt:
                 assert load_image(image).width < 100
                 body = {"findings": [{"title": "未戴安全帽", "confidence": 0.31,
                                       "evidence": "可见头顶裸露", "bbox": [200, 200, 600, 600]}]}
@@ -462,9 +405,9 @@ def test_catalog_routes_multiple_groups_and_retains_local_finding_after_conflict
     monkeypatch.setattr("chem_inspect.pipeline.verify_bbox", lambda *args, **kwargs:
                         VerifyResult(confirmed=False, confidence=0.9, reason="头部不够清晰"))
     outcomes = judge_frame_multi(
-        _image_bytes(), frame_ref=_ref(), point=None, client=Client(),
+        _image_bytes(), frame_ref=_ref(), client=Client(),
         rules=RULES, taxonomy=TAXONOMY, store=LocalBlobStore(tmp_path),
-        model="stub", verify_model="verify", check_items=PILOT, trace_sink=trace,
+        model="stub", verify_model="verify",  trace_sink=trace,
         catalog=catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml")),
     )
     assert sorted(set(checked_groups)) == ["CI-02", "CI-06"]
@@ -487,14 +430,14 @@ def test_catalog_uses_overlapping_original_tiles_when_localization_fails(tmp_pat
 
     class Client(MockClient):
         def chat_vision(self, image, prompt, **kwargs):
-            if '"groups"' in prompt:
+            if '"groups"' in prompt or '"dimensions"' in prompt:
                 return LLMResult("invalid scan output", "stub", 1)
             if "此局部图" in prompt:
                 assert load_image(image).width == 1280
             return LLMResult('{"findings":[]}', "stub", 1)
 
     outcomes = judge_frame_multi(
-        image.getvalue(), frame_ref=_ref(), point=None, client=Client(),
+        image.getvalue(), frame_ref=_ref(), client=Client(),
         rules=RULES, taxonomy=TAXONOMY, store=LocalBlobStore(tmp_path),
         model="stub", trace_sink=trace, catalog=catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml")),
     )

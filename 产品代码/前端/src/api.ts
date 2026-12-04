@@ -38,7 +38,6 @@ function qs(params: Record<string, string | number | boolean | undefined>): stri
 }
 
 export type EventQuery = {
-  point_id?: string
   hazard_type?: string
   status?: string
   only_hazard?: boolean
@@ -81,7 +80,7 @@ export const api = {
 
   config: () => request<AppConfig>('/api/v1/config'),
 
-  createTask: (body: { point_id: string; route_id?: string; source?: string }) =>
+  createTask: (body: { route_id?: string; source?: string }) =>
     request<TaskSummary>('/api/v1/tasks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

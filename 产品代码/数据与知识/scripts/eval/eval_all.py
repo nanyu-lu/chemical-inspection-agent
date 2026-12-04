@@ -21,13 +21,13 @@ import re
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 from pathlib import Path
 
 import yaml
 
 from chem_inspect import imaging
-from chem_inspect.check_items import build_prescreen_prompt, load_pilot_check_items
+from chem_inspect.catalog import catalog_specs
+from chem_inspect.check_items import build_prescreen_prompt
 from chem_inspect.pipeline import parse_prescreen_output
 from chem_inspect.service import build_client
 from chem_inspect.settings import Settings
@@ -91,7 +91,7 @@ def select_image(row: dict, use_clean: bool) -> Path:
     return DATA / row["rel_path"]
 
 
-def run_batch_frame(client, settings, pilot, row, img_path: Path) -> dict:
+def run_batch_frame(client, settings, specs, row, img_path: Path) -> dict:
     """A 模式：1 次预筛 + 命中大类的子项合并 1 次调用。"""
     img = imaging.load_image(img_path.read_bytes())
     payload = imaging.to_jpeg(imaging.resize_long_side(img, LONG_SIDE))
@@ -100,7 +100,7 @@ def run_batch_frame(client, settings, pilot, row, img_path: Path) -> dict:
            "calls": 0, "pred": "", "other": "", "steps": "", "error": ""}
     t0 = time.perf_counter()
     try:
-        res = client.chat_vision(payload, build_prescreen_prompt(pilot.prescreen_anchors),
+        res = client.chat_vision(payload, build_prescreen_prompt(tuple({item.item_code: item.item_name for item in specs}.items())),
                                  model=settings.active_vision_model, json_mode=True)
         out["calls"] += 1
         pre = parse_prescreen_output(res.text)
@@ -108,7 +108,7 @@ def run_batch_frame(client, settings, pilot, row, img_path: Path) -> dict:
         out["steps"] = "pre:" + ",".join(sorted(present))
         if pre.other_present:
             out["other"] = pre.other_desc.strip()[:120]
-        specs = [s for s in pilot.specs if s.item_code in present]
+        specs = [s for s in specs if s.item_code in present]
         if specs:
             prompt = MULTI_PROMPT.format(n=len(specs), specs=spec_block(specs))
             res2 = client.chat_vision(payload, prompt, model=settings.active_vision_model,
@@ -188,9 +188,9 @@ def _flat(value) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description="全量评测（A 合并提问 / C 开放集）")
     ap.add_argument("--mode", choices=["batch", "open"], default="batch")
-    ap.add_argument("--limit", type=int, default=0, help="只跑前 N 张（试点）")
+    ap.add_argument("--limit", type=int, default=0, help="只跑前 N 张")
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--enable", default="", help="额外启用的子项，逗号分隔，如 1.4,2.4")
+    ap.add_argument("--enable", default="", help="仅评测这些目录子项，逗号分隔，如 1.4,2.4")
     ap.add_argument("--tag", default="", help="输出文件后缀，避免覆盖已有结果")
     ap.add_argument("--use-clean", action=argparse.BooleanOptionalAction, default=True,
                     help="用去字版（默认），--no-use-clean 用原图")
@@ -199,26 +199,13 @@ def main() -> int:
 
     settings = Settings(_env_file=str(ROOT / ".env"))
     client = build_client(settings)
-    pilot = load_pilot_check_items(ROOT / "产品代码/数据与知识/config")
     catalog = load_catalog()
+    specs = catalog_specs(ROOT / "产品代码/数据与知识/config/sub_items_catalog.yaml")
     if args.enable:
-        extra = [c.strip() for c in args.enable.split(",") if c.strip()]
-        have = {s.sub_code for s in pilot.specs}
-        merged = list(pilot.specs) + [s for s in build_extra_specs(extra, catalog)
-                                      if s.sub_code not in have]
-        # 预筛锚点必须一起补：否则新大类过不了预筛，对应子项永远不会被调用
-        anchors = dict(pilot.prescreen_anchors)
-        item_name = {it: nm for it, nm, _s, _sn in catalog}
-        for spec in merged:
-            anchors.setdefault(spec.item_code, item_name.get(spec.item_code, spec.item_name))
-        pilot = replace(
-            pilot,
-            specs=tuple(merged),
-            max_calls_per_frame=len(merged) + 1,
-            prescreen_anchors=tuple(anchors.items()),
-        )
-        print(f"预筛锚点 {len(anchors)} 个大类")
-        print(f"临时启用 {len(merged)} 个子项：{[s.sub_code for s in merged]}")
+        codes = {code.strip() for code in args.enable.split(",") if code.strip()}
+        specs = tuple(spec for spec in specs if spec.sub_code in codes)
+        if {spec.sub_code for spec in specs} != codes:
+            ap.error("--enable 含未知目录编号")
 
     with (EVAL / "split.csv").open(encoding="utf-8-sig") as fh:
         rows = [r for r in csv.DictReader(fh) if r["split"] in args.splits]
@@ -247,7 +234,7 @@ def main() -> int:
     def work(row: dict) -> dict:
         img_path = select_image(row, args.use_clean)
         if args.mode == "batch":
-            return run_batch_frame(client, settings, pilot, row, img_path)
+            return run_batch_frame(client, settings, specs, row, img_path)
         return run_open_frame(client, settings, row, img_path, catalog)
 
     t0 = time.time()
@@ -297,4 +284,3 @@ def summarize(mode: str, path: Path, tag: str = "") -> None:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

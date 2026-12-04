@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from PIL import Image
@@ -48,6 +48,9 @@ class VerifyResult:
     confidence: float
     reason: str
     available: bool = True
+    prompt: str = ""
+    response: str = ""
+    crop_bytes: bytes | None = None
 
     @property
     def ok(self) -> bool:
@@ -141,12 +144,14 @@ def verify_bbox(
         )
 
     prompt = build_verify_prompt(name, criteria, boundary)
+    res = None
     try:
         res = client.chat_vision(payload, prompt, model=model, json_mode=True)
-        return parse_verify_output(res.text)
+        return replace(parse_verify_output(res.text), prompt=prompt, response=res.text, crop_bytes=payload)
     except Exception as exc:  # noqa: BLE001 - 二次确认不可用时保留原结论
         return VerifyResult(
-            confirmed=False, confidence=0.0, reason=f"二次确认不可用：{exc}", available=False
+            confirmed=False, confidence=0.0, reason=f"二次确认不可用：{exc}", available=False,
+            prompt=prompt, response=res.text if res else "", crop_bytes=payload
         )
 
 

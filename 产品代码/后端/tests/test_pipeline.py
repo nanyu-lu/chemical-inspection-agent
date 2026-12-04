@@ -41,7 +41,7 @@ def _run(tmp_path: Path, client: MockClient):
     return judge_frame(
         _image_bytes(),
         frame_ref=_ref(),
-        point={"id": "WH-A-03", "name": "3号库房东侧消防通道", "facilities": ["灭火器 x2"]},
+
         client=client,
         rules=RULES,
         taxonomy=TAXONOMY,

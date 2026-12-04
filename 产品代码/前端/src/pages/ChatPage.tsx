@@ -69,13 +69,11 @@ function EventCard({ event, fallbackImage, admin, onQuote }: { event: HazardEven
   // 复核否决 / 重复并入的条目不显示百分比，避免把「复核把握 0.85」误读成「隐患 85%」。
   if (!admin) {
     const image = event.evidence_url ?? fallbackImage
-    const title = event.check_item_name ?? event.hazard_type ??
-      (event.need_manual_review ? '暂无法判定' : '未见明显异常')
+    const conclusion = event.conclusion ?? '照片中的情况暂无法确认。'
     return (
       <div className="verdict-card">
         {image && <Image src={image} width={120} alt="问题图片" />}
-        <Typography.Paragraph strong style={{ marginBlock: 6 }}>{title}</Typography.Paragraph>
-        <Typography.Paragraph style={{ marginBottom: 0 }}>{reason}</Typography.Paragraph>
+        <Typography.Paragraph strong style={{ marginBlock: 6 }}>{conclusion}</Typography.Paragraph>
       </div>
     )
   }
@@ -137,12 +135,12 @@ function ChatAiBubble({ frame, diagnosticsUnlocked, onQuote }: { frame: TaskFram
   return (
     <div className="chat-row chat-row-ai">
       <div className="chat-bubble chat-bubble-ai">
-        <Space size={6} wrap style={{ marginBottom: 8 }}>
+        {(running || diagnosticsUnlocked) && <Space size={6} wrap style={{ marginBottom: 8 }}>
           <Tag color={running ? 'processing' : frame.status === 'failed' ? 'error' : 'success'}>
             {running ? (frame.status === 'pending' ? '等待巡检' : '巡检中…') : frame.status === 'failed' ? '已完成（有降级）' : '识别完成'}
           </Tag>
           {diagnosticsUnlocked && !running && hazards.length > 0 && <Tag color="red">{hazards.length} 条疑似隐患</Tag>}
-        </Space>
+        </Space>}
 
         {diagnosticsUnlocked && <LiveDiagnostics frameId={frame.frame_id} status={frame.status} />}
 
@@ -199,7 +197,6 @@ export default function ChatPage() {
   const [detail, setDetail] = useState<Conversation | null>(null)
   const [draft, setDraft] = useState('')
   const [reference, setReference] = useState<{ id: string; label: string } | null>(null)
-  const [pointId, setPointId] = useState('GENERAL')
   const [dragging, setDragging] = useState(false)
   const [model, setModel] = useState('')
   const [defaultModel, setDefaultModel] = useState('')
@@ -264,11 +261,6 @@ export default function ChatPage() {
     .catch((e: unknown) => setError(String(e))), [])
 
   useEffect(() => {
-    void api.config().then((cfg) => {
-      if (cfg.points.length) {
-        setPointId((cur) => (cfg.points.some((p) => p.id === cur) ? cur : cfg.points[0].id))
-      }
-    }).catch((e: unknown) => setError(String(e)))
     void loadSessions()
   }, [loadSessions])
 
@@ -314,7 +306,6 @@ export default function ChatPage() {
     setError(null)
     const data = new FormData()
     data.set('model', diagnosticsUnlocked ? model.trim() : defaultModel)
-    data.set('point_id', pointId)
     data.set('text', draft.trim())
     if (activeId) data.set('conversation_id', activeId)
     if (reference) data.set('reference', reference.id)

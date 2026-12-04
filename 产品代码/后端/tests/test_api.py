@@ -30,7 +30,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         worker_enabled=True,
         worker_concurrency=1,
         worker_poll_interval=0.05,
-        check_items_pilot=False,
+
         # 测试图是 240x180 的纯色图，按设计会被质量门禁拦下；
         # 门禁本身在 tests/test_imaging_quality.py 里单独覆盖。
         quality_gate_enabled=False,
@@ -64,16 +64,17 @@ def test_health_reports_mock(client: TestClient) -> None:
     body = client.get("/api/v1/health").json()
     assert body["status"] == "ok"
     assert body["mock"] is True
-    assert "WH-A-03" in body["points"]
+    assert body["check_items_count"] == 651
+    assert "points" not in body
 
 
-def test_unknown_point_rejected(client: TestClient) -> None:
-    resp = client.post("/api/v1/tasks", json={"point_id": "NOPE"})
-    assert resp.status_code == 400
+def test_tasks_do_not_require_a_location(client: TestClient) -> None:
+    resp = client.post("/api/v1/tasks", json={})
+    assert resp.status_code == 201
 
 
 def test_full_flow(client: TestClient) -> None:
-    task = client.post("/api/v1/tasks", json={"point_id": "WH-A-03"}).json()
+    task = client.post("/api/v1/tasks", json={}).json()
     resp = client.post(
         f"/api/v1/tasks/{task['task_id']}/frames",
         files=[("files", ("a.jpg", _jpg(), "image/jpeg"))],
@@ -86,12 +87,12 @@ def test_full_flow(client: TestClient) -> None:
 
     event = detail["frames"][0]["event"]
     assert event is not None
-    assert event["hazard_type"] == "HZ-06"
+    assert event["hazard_type"] == "通道受阻（演示结果）"
     assert "confidence" not in event and "level" not in event and "engine" not in event
     assert client.get("/api/v1/export/events.csv").status_code == 403
     assert client.post("/api/v1/diagnostics/unlock", json={"password": "test-admin-passphrase"}).status_code == 200
     event = client.get(f"/api/v1/events/{event['event_id']}").json()
-    assert event["level"] == "较大隐患"
+    assert event["need_manual_review"]
     assert event["evidence_url"].startswith("/files/")
     assert event["sop_pending"] is True  # 条款待专家确认
 
@@ -115,11 +116,11 @@ def test_full_flow(client: TestClient) -> None:
 
     csv_text = client.get("/api/v1/export/events.csv").text
     assert "事件ID" in csv_text
-    assert "HZ-06" in csv_text
+    assert "通道受阻（演示结果）" in csv_text
 
 
 def test_duplicate_image_is_deduped(client: TestClient) -> None:
-    task = client.post("/api/v1/tasks", json={"point_id": "WH-A-03"}).json()
+    task = client.post("/api/v1/tasks", json={}).json()
     data = _jpg()
     for _ in range(2):
         client.post(
@@ -131,7 +132,7 @@ def test_duplicate_image_is_deduped(client: TestClient) -> None:
 
 
 def test_reject_requires_reason(client: TestClient) -> None:
-    task = client.post("/api/v1/tasks", json={"point_id": "WH-A-03"}).json()
+    task = client.post("/api/v1/tasks", json={}).json()
     client.post(
         f"/api/v1/tasks/{task['task_id']}/frames",
         files=[("files", ("a.jpg", _jpg(), "image/jpeg"))],

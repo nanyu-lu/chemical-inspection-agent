@@ -43,33 +43,17 @@ def vl_categories(taxonomy: dict[str, Any]) -> list[dict[str, Any]]:
 
 def build_judge_prompt(
     categories: list[dict[str, Any]],
-    point: dict[str, Any] | None = None,
     prompt_version: str = PROMPT_VERSION,
 ) -> str:
     """构建隐患判定提示词。
 
     Args:
         categories: 来自 taxonomy 的检查项（含 draft_criteria）
-        point: 点位上下文（name / facilities / focus），缺省时退化为通用判定
     """
     lines: list[str] = [
-        "你是化工仓库（甲类危化品仓库）安全检查助手，只依据图像判断，不得臆测。",
+        "你是化工现场安全检查助手，只依据图像判断，不得臆测。",
         "",
     ]
-
-    if point:
-        lines.append("# 当前巡检点位")
-        lines.append(f"- 点位：{point.get('id', '')} {point.get('name', '')}".strip())
-        if point.get("zone"):
-            lines.append(f"- 区域：{point['zone']}")
-        if point.get("location_hint"):
-            lines.append(f"- 位置：{point['location_hint']}")
-        if point.get("facilities"):
-            lines.append(f"- 该点位应有设施：{'；'.join(point['facilities'])}")
-        lines.append(
-            "- 点位信息用于判断「应有而未到位」：例如该有的灭火器被遮挡或缺失，属于隐患。"
-        )
-        lines.append("")
 
     lines.append("# 检查项（每个检查项都必须输出一条结果）")
     for idx, cat in enumerate(categories, start=1):

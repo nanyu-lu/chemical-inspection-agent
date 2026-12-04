@@ -169,10 +169,12 @@ class InspectionFinding(BaseModel):
     """Display and provenance metadata for a single-photo finding."""
 
     origin: Literal[
-        "catalog_match", "group_without_subitem", "outside_catalog", "catalog_unresolved",
+        "catalog_match", "group_without_subitem", "dimension_without_group",
+        "outside_catalog", "catalog_unresolved",
         "catalog_incomplete", "open_failed", "insufficient_evidence", "clear",
     ]
     route: Literal["catalog", "open", "region", "targeted"]
+    dimension: Literal["people", "equipment", "materials", "environment"] | None = None
     title: str = ""
     evidence: str = ""
     focus: bool = False
@@ -337,6 +339,8 @@ class MeterReading(BaseModel):
     raw_text: str = ""
     value: float | None = None
     unit: str | None = None
+    scale_min: float | None = None
+    scale_max: float | None = None
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
 
 
@@ -386,4 +390,3 @@ __all__ = [
     "new_event_id",
     "utcnow",
 ]
-

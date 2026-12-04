@@ -1,6 +1,6 @@
 # 化工巡检 · 隐患识别 Agent（MVP）
 
-> 场景：化工巡检 —— **甲类危化品仓库 库位合规校验**
+> 场景：化工巡检 —— **化工现场图片隐患识别**
 > 一期目标：完成隐患识别智能体 MVP，可提交化工专家审查
 > 运行形态：**框架本地运行 + 模型走千炼（MaaS，OpenAI 兼容接口）**
 
@@ -74,11 +74,11 @@ uv run python 产品代码/数据与知识/scripts/eval/eval_maas.py --per-class
 
 | 页面 | 路径 | 功能 |
 |---|---|---|
-| 上传巡检 | `/upload` | 选点位 → 拖拽多图 → 提交识别（显示点位应有设施与本次检查项） |
+| 对话巡检 | `/` | 上传图片，可在同一条消息指定检查区域或小项 |
 | 巡检任务 | `/tasks` | 任务列表 + 进度条，5 秒自动刷新 |
 | 任务详情 | `/tasks/:id` | 逐帧结果卡片、证据图、去复核跳转 |
-| 隐患看板 | `/board` | 筛选（点位/类别/状态）+ 证据缩略图 + 确认/驳回（驳回必选原因）+ 详情抽屉 + 导出 CSV |
-| 统计 | `/stats` | 帧数/隐患/待复核/降级/时延/Token + 按类别与点位分布 |
+| 隐患看板 | `/board` | 筛选（类别/状态）+ 证据缩略图 + 确认/驳回（驳回必选原因）+ 详情抽屉 + 导出 CSV |
+| 统计 | `/stats` | 帧数/隐患/待复核/降级/时延/Token + 按隐患类别分布 |
 
 
 ### 接口一览
@@ -86,26 +86,20 @@ uv run python 产品代码/数据与知识/scripts/eval/eval_maas.py --per-class
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/v1/health` | 运行模式、模型、是否 Mock |
-| GET | `/api/v1/config` | 隐患类别、点位、阈值（前端下拉用） |
+| GET | `/api/v1/config` | 隐患类别、检查目录与阈值 |
 | POST | `/api/v1/tasks` | 建巡检任务（`point_id` 必填） |
 | POST | `/api/v1/tasks/{id}/frames` | 上传图片（multipart，多文件，sha256 去重） |
 | GET | `/api/v1/tasks/{id}` | 任务进度 + 每帧事件 |
-| GET | `/api/v1/events` | 隐患列表（点位/类别/状态筛选） |
+| GET | `/api/v1/events` | 隐患列表（类别/状态筛选） |
 | GET | `/api/v1/events/{id}` | 事件详情 + 复核历史 |
 | POST | `/api/v1/events/{id}/review` | 确认/驳回（驳回必带 `reason_code`） |
 | GET | `/api/v1/stats` | 类别分布、待复核数、token 与平均时延 |
 | GET | `/api/v1/export/events.csv` | 导出隐患台账 CSV（UTF-8 BOM，Excel 直开） |
 | GET | `/files/...` | 证据图/原图静态访问 |
 
-### 45 项试点（CI-06 法兰 / CI-11 防爆电气）
+### 巡检目录
 
-- 开关：`CHECK_ITEMS_PILOT=true|false`（见 `.env.example`）
-- 配置：`产品代码/数据与知识/config/pilot_check_items.yaml`、`产品代码/数据与知识/config/baseline_criteria.yaml`
-- 一帧最多 9 个子项调用，每个子项独立一条事件；`/api/v1/tasks/{id}` 的 frame 新增 `events` 数组
-- 事件新增 `check_item_code` / `sub_item_code` / `check_item_name` / `detection_mode`
-- 详细说明：`项目文档/04-对接与交付/试点接入-45项-CI06-CI11.md`
-- 当前只接入 2/45 项；其余 43 项仍 `enabled: false`
-
+整图识别使用 [检查目录](产品代码/数据与知识/config/sub_items_catalog.yaml) 中的 54 大项、651 个编号小项。模型根据照片筛选适用类别，核对对应子项，并在目录以外继续检查可见问题。
 
 ## 目录结构
 
@@ -147,7 +141,6 @@ OPENCODE_OCR_MODEL=qwen3.8-flash
 - 必须带 `User-Agent: opencode/0.15.0`，否则 Cloudflare 返回 `403 error code: 1010`；
 - 必须带 `x-opencode-session`，否则网关返回 `400 MissingSessionID`。
 
-`产品代码/数据与知识/config/pilot_check_items.yaml` 与判据不变，换的只是底层模型。
 
 ## 打包交付（Mac + Windows 同一个包）
 
@@ -226,7 +219,6 @@ choco install innosetup -y
 | # | 材料 | 用途 | 负责 |
 |---|---|---|---|
 | 1 | 6 类隐患的**判定标准原文 + 条款号** | 填 `hazard_taxonomy.yaml` / prompt 判据 | 陈存银 |
-| 2 | **点位/库位清单 + 应有设施** | 填 `points.yaml`，是"遮挡/堵塞"类可判的前提 | 陈存银 |
 | 3 | **现场样图 3 张**（探针）+ 150~300 张（评估） | 效果验证 | 陈存银 |
 | 4 | 隐患台账 / 隐患单样表 | CSV 导出字段对齐 | 项目组 |
 | 5 | 表计量程与正常范围 | 读表模块判超限 | 陈存银 |

@@ -32,7 +32,7 @@ def photograph():
 def send(client, text="", files=None, **extra):
     response = client.post(
         "/api/v1/conversations/send",
-        data={"model": "vision", "point_id": "WH-A-03", "text": text, **extra},
+        data={"model": "vision", "text": text, **extra},
         files=files,
     )
     assert response.status_code == 200, response.text
@@ -42,7 +42,7 @@ def send(client, text="", files=None, **extra):
 def test_targeted_turn_crops_and_restricts_worker_checks(runtime, monkeypatch):
     client, _ = runtime
     ctx = client.app.state.ctx
-    code = ctx.check_items.specs[0].sub_code
+    code = ctx.catalog[0].sub_code
     monkeypatch.setattr("chem_inspect.api.conversation.choose_scope", lambda *_: Scope(
         mode="target", region=(0, 0, 0.5, 0.5), codes=[code], label="左上角法兰",
     ))
@@ -53,8 +53,8 @@ def test_targeted_turn_crops_and_restricts_worker_checks(runtime, monkeypatch):
 
     def judge(data, **kwargs):
         assert Image.open(BytesIO(data)).size == (450, 300)
-        assert [spec.sub_code for spec in kwargs["check_items"].specs] == [code]
-        assert kwargs["roi"] is None and kwargs["meter"] is None
+        assert [spec.sub_code for spec in kwargs["catalog"]] == [code]
+        assert kwargs["scoped_codes"] is True
         return []
 
     monkeypatch.setattr("chem_inspect.worker.judge_frame_multi", judge)

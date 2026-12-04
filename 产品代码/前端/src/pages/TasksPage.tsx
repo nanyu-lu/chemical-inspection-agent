@@ -48,7 +48,6 @@ export default function TasksPage() {
       dataIndex: 'task_id',
       render: (id: string) => <Link to={`/tasks/${id}`}>{id.slice(0, 8)}</Link>,
     },
-    { title: '点位', dataIndex: 'point_id' },
     {
       title: '进度',
       key: 'progress',

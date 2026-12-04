@@ -15,7 +15,7 @@ import csv
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from chem_inspect.check_items import load_pilot_check_items
+from chem_inspect.catalog import catalog_specs
 
 ROOT = Path("/Users/nanyu/Documents/AI/AI项目/化工巡检")
 EVAL = ROOT / "本地私有" / "运行数据" / "data" / "eval"
@@ -38,8 +38,7 @@ def pct(a: int, b: int) -> str:
 
 
 def main() -> int:
-    pilot = load_pilot_check_items(ROOT / "产品代码/数据与知识/config")
-    enabled = {s.sub_code for s in pilot.specs} if pilot else set()
+    enabled = {s.sub_code for s in catalog_specs(ROOT / "产品代码/数据与知识/config/sub_items_catalog.yaml")}
     rows = load_rows("results_batch.csv")
     opens = load_rows("results_open.csv")
     if not rows:

@@ -84,7 +84,6 @@ export default function TaskDetailPage() {
         style={{ marginBottom: 16 }}
       >
         <Descriptions column={4} size="small">
-          <Descriptions.Item label="点位">{task.point_id}</Descriptions.Item>
           <Descriptions.Item label="来源">{task.source}</Descriptions.Item>
           <Descriptions.Item label="识别隐患">{hazards} 条</Descriptions.Item>
           <Descriptions.Item label="创建时间">{localTime(task.created_at)}</Descriptions.Item>
@@ -116,7 +115,7 @@ export default function TaskDetailPage() {
                       text={frame.status === 'done' ? '已识别' : frame.status === 'failed' ? '失败' : '处理中'}
                     />
                   }
-                  extra={finished && (
+                  extra={diagnosticsUnlocked && finished && (
                     hazardEvents.length ? (
                       <Space size={2} wrap>
                         {hazardEvents.map((event) => (
@@ -147,20 +146,20 @@ export default function TaskDetailPage() {
                     <Space direction="vertical" size={8} style={{ marginTop: 8 }}>
                       {hazardEvents.map((event) => (
                         <Space key={event.event_id} direction="vertical" size={4}>
-                          <Space size={4} wrap>
+                          {diagnosticsUnlocked && <Space size={4} wrap>
                             <Tag color="geekblue">{event.check_item_name ?? event.hazard_type}</Tag>
                             {diagnosticsUnlocked && <Tag color="orange">{event.level ?? '未定级'}</Tag>}
                             {diagnosticsUnlocked && event.confidence !== undefined && <Tag color="red">
                               隐患置信 {(event.confidence * 100).toFixed(0)}%（模型自评）
                             </Tag>}
                             {diagnosticsUnlocked && event.sop_pending && <Tag color="warning">判据待确认</Tag>}
-                          </Space>
+                          </Space>}
                           {!diagnosticsUnlocked && event.evidence_url && <Image src={event.evidence_url} width={120} alt="问题图片" />}
                           <Typography.Paragraph
                             style={{ marginBottom: 0, fontSize: 12 }}
                             ellipsis={{ rows: 3 }}
                           >
-                            {event.reason}
+                            {diagnosticsUnlocked ? event.reason : event.conclusion}
                           </Typography.Paragraph>
                           {diagnosticsUnlocked && <Link to={`/board?event=${event.event_id}`}>去复核 →</Link>}
                         </Space>
@@ -168,7 +167,9 @@ export default function TaskDetailPage() {
                     </Space>
                   ) : (
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {frame.error ?? primary?.reason ?? '本帧没有产生结论'}
+                      {diagnosticsUnlocked
+                        ? frame.error ?? primary?.reason ?? '本帧没有产生结论'
+                        : primary?.conclusion ?? '本帧没有产生结论'}
                     </Typography.Text>
                   ))}
 

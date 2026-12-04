@@ -116,7 +116,7 @@ def main() -> int:
                     captured_at=utcnow(),
                     frame_uri=f"local://raw/T3/{path.name}",
                 ),
-                point=point,
+
                 client=client,
                 rules=rules,
                 taxonomy=taxonomy,

@@ -177,7 +177,6 @@ export default function BoardPage() {
         </Space>
       ),
     },
-    { title: '点位', dataIndex: 'point_id', width: 110 },
     {
       title: '状态',
       dataIndex: 'status',
@@ -229,8 +228,7 @@ export default function BoardPage() {
 
   const columns: ColumnsType<HazardEvent> = admin ? adminColumns : [
     adminColumns[0],
-    { title: '问题类型', render: (_, row) => row.check_item_name ?? nameOf(row.hazard_type) },
-    { title: '问题内容', dataIndex: 'reason' },
+    { title: '检查结论', dataIndex: 'conclusion' },
   ]
 
   return (
@@ -238,14 +236,6 @@ export default function BoardPage() {
       title="隐患看板"
       extra={
         <Space wrap>
-          <Select
-            allowClear
-            placeholder="点位"
-            style={{ width: 140 }}
-            value={filters.point_id}
-            onChange={(v?: string) => setFilters((f) => ({ ...f, point_id: v }))}
-            options={(config?.points ?? []).map((p) => ({ value: p.id, label: p.name }))}
-          />
           <Select
             allowClear
             placeholder="类别"
@@ -315,16 +305,15 @@ export default function BoardPage() {
       <Drawer
         open={Boolean(detail)}
         width={720}
-        title={detail ? `隐患详情 · ${detail.check_item_name ?? detail.hazard_type ?? '未分类'}` : ''}
+        title={detail && admin ? `隐患详情 · ${detail.check_item_name ?? detail.hazard_type ?? '未分类'}` : '检查结论'}
         onClose={() => setDetail(null)}
       >
         {detail && (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             {detail.evidence_url && <Image src={detail.evidence_url} width="100%" />}
-            {!admin && <Typography.Paragraph>{detail.reason}</Typography.Paragraph>}
+            {!admin && <Typography.Paragraph>{detail.conclusion}</Typography.Paragraph>}
             {admin && <Descriptions column={1} size="small" bordered>
               <Descriptions.Item label="事件ID">{detail.event_id}</Descriptions.Item>
-              <Descriptions.Item label="点位">{detail.point_id}</Descriptions.Item>
               <Descriptions.Item label="类别">
                 {detail.check_item_name ?? `${detail.hazard_type ?? '—'} ${nameOf(detail.hazard_type)}`}
               </Descriptions.Item>

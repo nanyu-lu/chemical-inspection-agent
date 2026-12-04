@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime
 from itertools import count
@@ -18,7 +19,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from ..contracts import ReviewAction
@@ -31,6 +32,7 @@ from ..service import (
     inspection_details,
     public_event_reason,
     public_hazards,
+    rank_hazards,
     refresh_task,
     stats,
 )
@@ -44,7 +46,6 @@ log = logging.getLogger("chem_inspect.api")
 
 
 class TaskCreate(BaseModel):
-    point_id: str = Field(min_length=1)
     route_id: str | None = None
     source: str = "image"
     robot_id: str = "manual"
@@ -63,12 +64,42 @@ def _web(ctx: AppContext, uri: str | None) -> str | None:
         return None
 
 
+def _hazard_conclusion(e: Event, ctx: AppContext) -> str:
+    if e.detection_mode == "reference_case":
+        return e.reason.strip() or "照片中发现疑似隐患。"
+
+    inspection = inspection_details(e)
+    title = inspection.title.strip() if inspection else ""
+    if not title and not e.check_item_code:
+        title = (e.check_item_name or "").strip()
+    title = re.split(r"[。！？；;\n]", title, maxsplit=1)[0].strip()
+    raw_name = (e.check_item_name or "").split("/")[-1].strip(" 。；;")
+    if (title or raw_name) == "变送器外壳表面存在污渍":
+        return "变送器外壳可见污迹。"
+
+    spec = next((
+        row for row in ctx.catalog
+        if e.check_item_code == row.item_code and e.sub_item_code == row.sub_code
+    ), None) if e.check_item_code else None
+
+    def normalize(value: str) -> str:
+        return re.sub(r"[\W_]+", "", value)
+
+    catalog_text = (spec.sub_name, spec.criteria) if spec else ()
+    original_names = (e.check_item_name or "", *(e.check_item_name or "").split("/")[1:], *catalog_text)
+    copied = (spec or e.check_item_code) and any(
+        normalize(title) == normalize(name) for name in original_names
+    )
+    if not title or copied or len(title) > 40 or title.startswith(("位于画面", "图中", "画面中")):
+        return "照片中发现疑似隐患。"
+    return title.rstrip("，、：: ") + "。"
+
+
 def event_dict(e: Event, ctx: AppContext, *, admin: bool = False) -> dict[str, Any]:
     inspection = inspection_details(e)
     data = {
         "event_id": e.event_id,
         "task_id": e.task_id,
-        "point_id": e.point_id,
         "hazard_type": e.hazard_type,
         "check_item_code": e.check_item_code,
         "sub_item_code": e.sub_item_code,
@@ -116,13 +147,17 @@ def event_dict(e: Event, ctx: AppContext, *, admin: bool = False) -> dict[str, A
             data.update(is_hazard=False, hazard_type=None, check_item_name="待核实", need_manual_review=True)
             reason = "照片中的可见证据不足，请核实。"
         data["reason"] = reason
+        data["conclusion"] = (
+            _hazard_conclusion(e, ctx) if data["is_hazard"]
+            else "照片中的情况暂无法确认。" if e.need_manual_review or e.degraded
+            else "本次检查范围内未发现明显隐患。"
+        )
     return data
 
 
 def task_dict(t: Task) -> dict[str, Any]:
     return {
         "task_id": t.id,
-        "point_id": t.point_id,
         "route_id": t.route_id,
         "robot_id": t.robot_id,
         "source": t.source,
@@ -135,7 +170,9 @@ def task_dict(t: Task) -> dict[str, Any]:
 
 
 def frame_dict(f: Frame, events: list[Event], ctx: AppContext, *, admin: bool = False) -> dict[str, Any]:
-    if not admin:
+    if admin:
+        events = rank_hazards(events) + [event for event in events if not event.is_hazard]
+    else:
         hazards = public_hazards(events, ctx.rules)
         notices = [e for e in events if not e.is_hazard]
         if not hazards:
@@ -289,19 +326,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "client": type(ctx.client).__name__,
             "mock": type(ctx.client).__name__ == "MockClient",
             "rules_version": ctx.rules.version,
-            "points": list(ctx.points),
-            "check_items_pilot": bool(ctx.check_items and ctx.check_items.enabled),
-            "check_items_count": len(ctx.check_items.specs) if ctx.check_items else 0,
+            "check_items_count": len(ctx.catalog),
             "quality_gate": ctx.settings.quality_gate_enabled,
-            "roi": {
-                "enabled": bool(ctx.roi and ctx.roi.enabled),
-                "entries": len(ctx.roi.entries) if ctx.roi else 0,
-            },
-            "meter": {
-                "enabled": bool(ctx.meter and ctx.meter.enabled),
-                "entries": len(ctx.meter.entries) if ctx.meter else 0,
-                "ocr_model": ctx.meter.ocr_model if ctx.meter else None,
-            },
             "verify": {
                 "enabled": ctx.settings.verify_enabled,
                 "model": ctx.settings.verify_model if ctx.settings.verify_enabled else None,
@@ -323,29 +349,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 }
                 for c in ctx.taxonomy["categories"]
             ],
-            "points": list(ctx.points.values()),
             "thresholds": {
                 "conf_drop": ctx.rules.conf_drop,
                 "conf_review": ctx.rules.conf_review,
             },
             "criteria_confirmed": bool(ctx.taxonomy.get("criteria_confirmed", False)),
-            "check_items": (
-                ctx.check_items.to_dict()
-                if ctx.check_items
-                else {"enabled": False, "items": []}
-            ),
+            "check_items": {"items": [
+                {"code": code, "name": name}
+                for code, name in dict((spec.item_code, spec.item_name) for spec in ctx.catalog).items()
+            ]},
         }
 
     # ---------------------------------------------------------------- 任务
 
     @app.post("/api/v1/tasks", status_code=201)
-    def create_task(body: TaskCreate, request: Request) -> dict[str, Any]:
-        ctx = ctx_of(request)
-        if ctx.points and body.point_id not in ctx.points:
-            raise HTTPException(400, f"未知点位：{body.point_id}")
+    def create_task(body: TaskCreate) -> dict[str, Any]:
         with session_scope() as s:
             task = Task(
-                point_id=body.point_id,
+                point_id="",
                 route_id=body.route_id,
                 robot_id=body.robot_id,
                 source=body.source,
@@ -448,7 +469,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/events")
     def list_events(
         request: Request,
-        point_id: str | None = None,
         hazard_type: str | None = None,
         status: str | None = None,
         only_hazard: bool = True,
@@ -457,8 +477,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         ctx = ctx_of(request)
         stmt = select(Event)
-        if point_id:
-            stmt = stmt.where(Event.point_id == point_id)
         if hazard_type:
             stmt = stmt.where(Event.hazard_type == hazard_type)
         if status:
@@ -592,7 +610,3 @@ def _csv_cell(value: Any) -> str:
 app = create_app()
 
 __all__ = ["app", "create_app"]
-
-
-
-

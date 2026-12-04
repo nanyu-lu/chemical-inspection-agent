@@ -1,9 +1,11 @@
-import { Collapse, Descriptions, Empty, Space, Tag, Timeline, Typography } from 'antd'
+import { Collapse, Descriptions, Empty, Image, Space, Tag, Timeline, Typography } from 'antd'
 import type { TraceStep } from '../types'
 
 const STEP_META: Record<string, { label: string; color: string }> = {
   reference_case: { label: '命中已录入样本', color: 'green' },
   catalog: { label: '人、机、料、环与画面重点', color: 'geekblue' },
+  dimension_scan: { label: '人、机、料、环对象定位', color: 'geekblue' },
+  catalog_group_match: { label: '匹配目录大项', color: 'blue' },
   catalog_candidates: { label: '目录子项分批筛查', color: 'blue' },
   catalog_discovered_groups: { label: '开放检查补发现大类', color: 'blue' },
   catalog_coverage: { label: '目录覆盖核对', color: 'blue' },
@@ -18,6 +20,7 @@ const STEP_META: Record<string, { label: string; color: string }> = {
   quality_gate: { label: '质量门禁', color: 'orange' },
   prescreen: { label: '适用性预筛', color: 'geekblue' },
   prescreen_skip: { label: '预筛跳过', color: 'gray' },
+  five_way_dispatch: { label: '人、机、料、环与开放检查并行', color: 'blue' },
   dispatch: { label: '判定调度', color: 'blue' },
   arbitrate: { label: '重复判定仲裁', color: 'volcano' },
   roi: { label: 'ROI 裁剪', color: 'purple' },
@@ -98,7 +101,7 @@ function StepBody({ step }: { step: TraceStep }) {
   if (step.step === 'finding_origins') {
     const labels: Record<string, string> = {
       catalog_match: '匹配小项', group_without_subitem: '有大类无匹配小项',
-      outside_catalog: '目录外维度', catalog_unresolved: '归类待核实',
+      dimension_without_group: '有维度无匹配大项', outside_catalog: '目录外维度', catalog_unresolved: '归类待核实',
       catalog_incomplete: '目录检查未完成', open_failed: '开放检查失败',
       insufficient_evidence: '照片证据不足', clear: '未见异常',
     }
@@ -415,23 +418,207 @@ function StepBody({ step }: { step: TraceStep }) {
   )
 }
 
-export default function FrameTrace({ trace }: { trace?: TraceStep[] }) {
-  if (!trace || trace.length === 0) {
-    return (
-      <Empty
-        image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description="该帧没有运行链路记录（旧数据或未经过 worker）"
-      />
-    )
+const LANES = [
+  ['people', '人'], ['equipment', '机'], ['materials', '料'],
+  ['environment', '环'], ['open', '开放检查'],
+] as const
+
+const strings = (value: unknown) => Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+
+function branchFor(step: TraceStep, groups: Map<string, string>): string {
+  const lane = str(step.lane) || str(step.dimension)
+  if (lane) return lane
+  if (step.step === 'region_inspection') {
+    const target = str(step.target)
+    if (target === 'person') return 'people'
+    if (['equipment', 'pipe', 'safety_facility'].includes(target)) return 'equipment'
+    if (target === 'material') return 'materials'
+    if (target === 'environment') return 'environment'
   }
-  return (
-    <Timeline
-      items={trace.map((step, index) => ({
-        key: `${step.step}-${index}`,
-        color: STEP_META[step.step]?.color ?? 'gray',
-        children: <StepBody step={step} />,
-      }))}
-    />
-  )
+  return groups.get(str(step.item) || str(step.group) || strings(step.codes)[0]?.split('/')[0]) ?? 'open'
 }
 
+function BranchEvent({ step }: { step: TraceStep }) {
+  const image = str(step.evidence_url)
+  if (step.step === 'dimension_route') {
+    const names = obj(step.group_names)
+    const matched = strings(step.groups).map((code) => str(names[code]) || code)
+    return <Typography.Text>
+      {matched.length ? `匹配大项 · ${matched.join('、')}`
+        : step.skipped ? '未见适用对象' : '未匹配大项，转本维度补查'}
+    </Typography.Text>
+  }
+  if (step.step === 'catalog_candidates') {
+    const labels: Record<string, string> = {
+      hazard: '发现疑点', absent: '未见异常', uncertain: '待核实', not_applicable: '无适用对象',
+    }
+    const names = obj(step.names)
+    const references = obj(step.references)
+    const checks = obj(step.checks)
+    return <div>
+      <Typography.Text strong>{str(step.item_name) || str(step.item) || '清单小项'} · 小项核对</Typography.Text>
+      <ul style={{ marginBlock: 4, paddingInlineStart: 20 }}>
+        {Object.entries(obj(step.checked)).map(([code, status]) => (
+          <li key={code}>
+            {str(names[code]) || code} · {labels[String(status)] ?? '待核实'}
+            {Boolean(references[code]) && (obj(references[code]).image_position ? ' · 随清单附案例图' : ' · 随清单附案例说明')}
+            {Boolean(obj(checks[code]).OCR量程) && ' · 读表'}
+            {obj(checks[code]).裁切复核 === true && ' · 疑点裁切复核'}
+          </li>
+        ))}
+        {strings(step.missing).map((code) => <li key={code}>{str(names[code]) || code} · 未完成</li>)}
+      </ul>
+      {str(step.error) && <Typography.Text type="warning">{str(step.error)}</Typography.Text>}
+      <ModelPayload step={step} />
+    </div>
+  }
+  if (step.step === 'catalog') {
+    const observation = obj(obj(step.dimensions)[str(step.dimension)])
+    const names = obj(step.group_names)
+    const groups = strings(step.groups).map((code) => str(names[code]) || code)
+    const status = observation.status === 'visible' ? '发现可见对象'
+      : observation.status === 'not_visible' ? '未见适用对象' : '证据不足'
+    return <div>
+      <Typography.Text strong>观察对象与匹配大项</Typography.Text>
+      <div>{step.ok === false ? '本次观察未完成' : str(observation.observation) || status}</div>
+      {groups.length > 0 && <div>匹配大项 · {groups.join('、')}</div>}
+      {str(step.error) && <Typography.Text type="warning">{str(step.error)}</Typography.Text>}
+      <ModelPayload step={step} />
+    </div>
+  }
+  if (step.step === 'open_inspection' || step.step === 'region_inspection') {
+    const label = step.step === 'region_inspection' ? '原图局部补查' : step.dimension ? '缺项补查' : '开放检查'
+    const findings = Array.isArray(step.findings) ? step.findings : []
+    return <div>
+      <Typography.Text strong>{label}</Typography.Text>
+      {findings.map((item, i) => {
+        const result = obj(item)
+        return <div key={i}>{str(result.title)} · {str(result.evidence)}</div>
+      })}
+      {step.ok === false && <div>检查未完成 · {str(step.error)}</div>}
+      {step.ok !== false && !findings.length && <div>{str(step.limitation) || '检查已返回'}</div>}
+      {findings.length > 0 && str(step.limitation) && <div>{str(step.limitation)}</div>}
+      <ModelPayload step={step} />
+    </div>
+  }
+  if (step.step === 'meter' || step.step === 'verify') {
+    const reading = obj(step.reading)
+    const decision = obj(step.decision)
+    const title = step.step === 'meter' ? '表盘裁切、OCR 与量程查验' : '原图裁剪复核'
+    return <div>
+      <Typography.Text strong>{str(step.name) || str(step.sub) || '发现项'} · {title}</Typography.Text>
+      {reading.value != null && <div>读数 · {String(reading.value)} {str(reading.unit)}</div>}
+      <div>{str(decision.reason) || str(step.reason) || str(step.error)}</div>
+      {image && <Image src={image} width={144} alt="小项查验证据" />}
+      <ModelPayload step={step} />
+    </div>
+  }
+  if (step.step === 'judge' || step.step === 'judge_error') {
+    const decision = obj(step.decision)
+    return <div>
+      <Typography.Text strong>{str(step.name) || str(step.sub)} · 小项判定</Typography.Text>
+      <div>{str(decision.reason) || str(step.error) || '已返回'}</div>
+      <ModelPayload step={step} />
+    </div>
+  }
+  return <StepBody step={step} />
+}
+
+export default function FrameTrace({ trace, status }: { trace?: TraceStep[]; status?: string }) {
+  if (!trace?.length) {
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="等待运行记录" />
+  }
+  const scope = trace.find((step) => step.step === 'scope')
+  const image = trace.find((step) => step.step === 'preprocess')
+  const dispatch = trace.some((step) => step.step === 'five_way_dispatch')
+  const blocked = trace.find((step) => step.step === 'quality_gate' && step.passed === false)
+  const live = status === 'running' || status === 'pending'
+  const selection = trace.find((step) => step.step === 'public_selection')
+  const saved = trace.find((step) => step.step === 'inspection_saved')
+  const coverage = trace.find((step) => step.step === 'catalog_coverage')
+  const groups = new Map<string, string>()
+  trace.filter((step) => step.step === 'catalog' || step.step === 'dimension_route').forEach((step) => {
+    for (const group of strings(step.groups)) {
+      if (!groups.has(group) && str(step.dimension)) groups.set(group, str(step.dimension))
+    }
+  })
+  const branchSteps = new Set([
+    'catalog', 'dimension_route', 'catalog_candidates', 'catalog_discovered_groups', 'open_inspection',
+    'region_inspection', 'judge', 'judge_error', 'judge_conflict', 'samples', 'verify', 'meter',
+  ])
+  const order: Record<string, number> = {
+    catalog: 0, dimension_route: 0, catalog_discovered_groups: 0, catalog_candidates: 1, samples: 2,
+    judge: 2, judge_error: 2, judge_conflict: 2, open_inspection: 3, region_inspection: 3,
+    meter: 4, verify: 4,
+  }
+  const branches = LANES.map(([key, name]) => {
+    const steps = trace.filter((step) => branchSteps.has(step.step) && branchFor(step, groups) === key)
+      .sort((left, right) => order[left.step] - order[right.step])
+    const scan = steps.find((step) => ['catalog', 'dimension_route', 'open_inspection'].includes(step.step))
+    const names = obj(scan?.group_names)
+    const matched = strings(scan?.groups).map((code) => str(names[code]) || code)
+    const failed = steps.some((step) => step.available === false || step.ok === false && (
+      step.step !== 'catalog_candidates' || live || strings(step.missing).some((code) =>
+        strings(coverage?.missing).includes(code))
+    ))
+    const pending = steps.some((step) => obj(step.decision).need_review || step.confirmed === false)
+    const stage = trace.find((step) => step.step === 'lane_check_done' && step.lane === key)
+    const summary = failed ? '有检查未完成' : pending ? '有项目待核实'
+      : live && !stage ? '检查中' : steps.length ? '检查已返回' : '无分支记录'
+    return <div key={key} style={{ marginBottom: 12 }}>
+      <Space wrap>
+        <Typography.Text strong>{name}</Typography.Text>
+        <Tag color={failed || pending ? 'warning' : live ? 'processing' : 'default'}>{summary}</Tag>
+        {matched.length > 0 && <Typography.Text>{matched.join('、')}</Typography.Text>}
+      </Space>
+      {steps.length > 0 && <Collapse ghost size="small" items={[{
+        key, label: '查看对象、小项与查验记录',
+        children: <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          {steps.map((step, i) => <BranchEvent key={i} step={step} />)}
+        </Space>,
+      }]} />}
+    </div>
+  })
+  const items = [{
+    key: 'scope', color: 'blue',
+    children: <><Typography.Text strong>确定检查范围</Typography.Text><div>{str(scope?.label) || '原记录未注明范围'}</div></>,
+  }]
+  if (image || blocked) items.push({
+    key: 'quality', color: blocked ? 'red' : 'green',
+    children: <><Typography.Text strong>图像预处理与质量检查</Typography.Text>
+      <div>{blocked ? '质量未通过，请补拍' : '图像已预处理，进入识别'}</div>
+      {image && <Collapse ghost size="small" items={[{ key: 'quality-info', label: '查看图像检查详情', children: <StepBody step={image} /> }]} />}</>,
+  })
+  const routing = trace.filter((step) => step.step === 'dimension_scan' || step.step === 'catalog_group_match')
+  for (const step of routing) items.push({
+    key: step.step, color: step.ok === false ? 'orange' : 'blue',
+    children: <><Typography.Text strong>{STEP_META[step.step].label}</Typography.Text>
+      {step.ok === false && <div>{str(step.error) || '识别未完成，已继续开放补查'}</div>}
+      <ModelPayload step={step} /></>,
+  })
+  if (dispatch) items.push({
+    key: 'branches', color: 'blue',
+    children: <><Typography.Text strong>{routing.length ? '各路小项查验与开放补查' : '五路并行检查'}</Typography.Text><div style={{ marginTop: 8 }}>{branches}</div></>,
+  })
+  else {
+    for (const [index, step] of trace.entries()) {
+      if (step === scope || step === image || step === blocked || step === selection || step === saved) continue
+      items.push({ key: `previous-${index}`, color: STEP_META[step.step]?.color ?? 'gray', children: <StepBody step={step} /> })
+    }
+  }
+  if (selection || saved || !live && coverage) items.push({
+    key: 'summary', color: coverage?.ok === false ? 'orange' : 'green',
+    children: <><Typography.Text strong>汇总与排序</Typography.Text>
+      <div>{coverage?.ok === false ? '部分检查未完成，已合并可用结果。' : '已汇总各分支结果并合并重复发现。'}</div>
+      {coverage && <Collapse ghost size="small" items={[{
+        key: 'coverage', label: '查看目录覆盖', children: <StepBody step={coverage} />,
+      }]} />}</>,
+  })
+  if (selection || saved) items.push({
+    key: 'output', color: 'green',
+    children: <><Typography.Text strong>保存与输出</Typography.Text>
+      <div>管理员可查询完整记录。普通用户查看问题图片、问题类型和内容。</div>
+      {selection && <StepBody step={selection} />}</>,
+  })
+  return <Timeline items={items} />
+}

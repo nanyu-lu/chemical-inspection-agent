@@ -1,6 +1,0 @@
-version: 0.1.0
-confirmed: false
-
-points:
-  - id: GENERAL
-    name: 通用巡检

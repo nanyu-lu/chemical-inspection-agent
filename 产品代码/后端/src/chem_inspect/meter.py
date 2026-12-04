@@ -2,7 +2,7 @@
 
 分工：
 - 模型只负责**把数字读出来**（读数、单位、把握）；
-- 超限判定由这里用**量程表**（产品代码/数据与知识/config/meter_ranges.yaml）比对完成；
+- 超限判定由这里用**量程表**（目录小项配置）比对完成；
 - **没有量程就只给读数 + 强制人工**，绝不猜"正常"。
 
 之所以单独成模块：HZ-03「表计读数异常」在 taxonomy 里 judged_by=ocr，
@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+from math import isfinite
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,7 @@ class MeterRange:
     normal_min: float | None = None
     normal_max: float | None = None
     meter_id: str | None = None
+    normal_fraction: tuple[float, float] | None = None
 
     @classmethod
     def parse(cls, raw: dict[str, Any]) -> MeterRange:
@@ -58,7 +60,14 @@ class MeterRange:
             value = raw.get(key)
             return None if value is None else float(value)
 
+        fraction = raw.get("normal_fraction")
+        if fraction is not None:
+            low, high = map(float, fraction)
+            if not 0 <= low < high <= 1:
+                raise ValueError("读表正常区间比例无效")
+            fraction = (low, high)
         return cls(
+            normal_fraction=fraction,
             unit=str(raw.get("unit", "")),
             min_value=_f("min"),
             max_value=_f("max"),
@@ -147,13 +156,12 @@ def parse_meter_output(text: str) -> MeterReading:
     if not isinstance(data, dict):
         raise TypeError("OCR 输出不是 JSON 对象")
 
-    value: float | None = None
-    raw_value = data.get("value")
-    if raw_value is not None:
+    def number(key: str) -> float | None:
         try:
-            value = float(str(raw_value).strip())
+            value = float(str(data.get(key)).strip())
+            return value if isfinite(value) else None
         except (TypeError, ValueError):
-            value = None
+            return None
 
     try:
         confidence = float(data.get("confidence") or 0.0)
@@ -164,7 +172,9 @@ def parse_meter_output(text: str) -> MeterReading:
     payload = {
         "meter_id": data.get("meter_id"),
         "raw_text": str(data.get("raw_text") or ""),
-        "value": value,
+        "value": number("value"),
+        "scale_min": number("scale_min"),
+        "scale_max": number("scale_max"),
         "unit": None if unit in (None, "") else str(unit),
         "confidence": max(0.0, min(1.0, confidence)),
     }
@@ -174,18 +184,28 @@ def parse_meter_output(text: str) -> MeterReading:
         return MeterReading(raw_text=payload["raw_text"], confidence=0.0)
 
 
+def meter_prompt(read_scale: bool) -> str:
+    if not read_scale:
+        return METER_PROMPT
+    return METER_PROMPT + (
+        "\n同时返回 scale_min 和 scale_max，即同一个表盘、同一个单位的可见刻度下限和上限。"
+        "不能清晰看出任一端点时，该端点返回 null。"
+    )
+
+
 def read_meter(
     image_bytes: bytes,
     *,
     client: Any,
     model: str,
     long_side: int = DEFAULT_LONG_SIDE,
+    read_scale: bool = False,
 ) -> tuple[MeterReading, Any]:
     """调 OCR 模型读数。返回 (读数, 原始 LLMResult)。"""
     img = load_image(image_bytes)
     work = resize_long_side(img, long_side)
     payload = to_jpeg(work)
-    res = client.chat_vision(payload, METER_PROMPT, model=model, json_mode=True)
+    res = client.chat_vision(payload, meter_prompt(read_scale), model=model, json_mode=True)
     return parse_meter_output(res.text), res
 
 
@@ -212,6 +232,22 @@ def evaluate(
                 f"（{reading.confidence:.2f} < {min_confidence}），请人工核对"
             ),
             need_review=True,
+        )
+
+    if rng and rng.unit and reading.unit != rng.unit:
+        return MeterDecision(is_hazard=False, reason="读数单位与配置无法核对，待人工确认")
+
+    if rng and rng.normal_fraction is not None:
+        low, high = reading.scale_min, reading.scale_max
+        if low is None or high is None or not low < high or not low <= reading.value <= high:
+            return MeterDecision(is_hazard=False, reason="无法可靠核对表盘刻度范围，待读表核实")
+        start, end = rng.normal_fraction
+        fraction = (reading.value - low) / (high - low)
+        outside = not start <= fraction <= end
+        status = "超出" if outside else "处于"
+        return MeterDecision(
+            is_hazard=outside, out_of_range=outside, need_review=outside,
+            reason=f"读数 {reading.value:g}{unit}，{status}小项要求的表盘刻度区间",
         )
 
     if rng is None or not rng.has_bounds():

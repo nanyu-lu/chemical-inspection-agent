@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from .check_items import SubItemSpec
 from .contracts import SubItemVerdict
 from .imaging import load_image, to_jpeg
+from .meter import MeterRange
 
 
 class PhotoText(BaseModel):
@@ -25,6 +26,7 @@ class SceneObject(BaseModel):
     kind: Literal["person", "pipe", "equipment", "material", "environment", "safety_facility"]
     bbox: tuple[int, int, int, int]
     group: str = ""
+    label: str = Field(default="", max_length=100)
 
 
 class SceneDimension(BaseModel):
@@ -51,6 +53,11 @@ class CatalogScan(BaseModel):
     objects: list[SceneObject] = Field(default_factory=list)
     needs_tiles: bool = False
     focus_regions: list[FocusRegion] = Field(default_factory=list, max_length=5)
+
+
+class CatalogGroupMatch(BaseModel):
+    groups: list[str]
+    object_groups: dict[int, str] = Field(default_factory=dict)
 
 
 class CatalogJudgment(SubItemVerdict):
@@ -81,6 +88,21 @@ class OpenInspection(BaseModel):
     limitation: str = Field(default="", max_length=350)
 
 
+# One category can be relevant to more than one observation dimension.
+DIMENSION_GROUPS = {
+    "people": ("人", {19, 22, 31, 32, 33, 34, 35, 36, 51, 52, 53, 54}),
+    "equipment": ("机", set(range(1, 19)) | {21, 23, 24, 25, 26, 27, 28, 29}
+                  | set(range(37, 45)) | set(range(46, 51)) | {53, 54}),
+    "materials": ("料", {19, 20, 30, 38, 45, 51}),
+    "environment": ("环", {13, 19, 20, 22, 25, 30, 31, 32, 33, 34, 35, 36, 43, 45, 51, 52, 53, 54}),
+}
+
+
+def dimension_specs(specs: tuple[SubItemSpec, ...], dimension: str) -> tuple[SubItemSpec, ...]:
+    codes = {f"CI-{number:02d}" for number in DIMENSION_GROUPS[dimension][1]}
+    return tuple(spec for spec in specs if spec.item_code in codes)
+
+
 PERSON_VISIBLE = (
     "逐人检查安全帽、安全带及挂点、防护手套、护目镜等个人防护用品能否看清及是否正确使用。"
     "检查可见火线暴露，如起吊物下方、夹挤或运动路径，以及可见的违章操作。"
@@ -103,15 +125,32 @@ def catalog_specs(path: Path) -> tuple[SubItemSpec, ...]:
     if not path.is_file():
         return ()
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return tuple(
-        SubItemSpec(
-            item_code=group["code"], item_name=group["name"], group=group["name"],
-            sub_code=str(row["code"]), sub_name=row["name"], criteria=row.get("criteria") or row["name"],
-            boundary=row.get("boundary") or "仅依据图中可见证据，缺少现场条件时标为不可判定。",
-            observation=row.get("required_context") or "", detection_mode="vl",
-        )
-        for group in data["items"] for row in group["sub_items"]
+    criteria_path = path.with_name("baseline_criteria.yaml")
+    baseline = (
+        yaml.safe_load(criteria_path.read_text(encoding="utf-8"))["sub_items"]
+        if criteria_path.is_file() else {}
     )
+    specs = []
+    for group in data["items"]:
+        for row in group["sub_items"]:
+            code = str(row["code"])
+            criteria = baseline.get(code, {})
+            specs.append(SubItemSpec(
+                item_code=group["code"],
+                item_name=group["name"],
+                group=group["name"],
+                sub_code=code,
+                sub_name=row["name"],
+                criteria=criteria.get("criteria") or row.get("criteria") or row["name"],
+                boundary=criteria.get("boundary") or row.get("boundary") or (
+                    "仅依据图中可见证据，缺少现场条件时标为不可判定。"
+                ),
+                observation=criteria.get("observation") or row.get("required_context") or "",
+                detection_mode="vl",
+                meter_range=MeterRange.parse(row["meter"]) if "meter" in row else None,
+                crop_verify=bool(row.get("crop_verify", True)),
+            ))
+    return tuple(specs)
 
 
 def valid_bbox(box: tuple[int, int, int, int] | None) -> bool:

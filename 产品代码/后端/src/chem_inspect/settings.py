@@ -62,17 +62,8 @@ class Settings(BaseSettings):
     worker_concurrency: int = 2
     worker_poll_interval: float = 1.0
 
-    # 45 项试点（产品代码/数据与知识/config/pilot_check_items.yaml）
-    check_items_pilot: bool = True
-
     # 图像质量门禁：模糊/过暗/过曝/对比度过低/分辨率过低 → 直接「需重拍」，不调用模型
     quality_gate_enabled: bool = True
-
-    # ROI 裁剪复判：命中 产品代码/数据与知识/config/point_roi.yaml 时从原图裁出区域放大后再判
-    roi_enabled: bool = True
-
-    # OCR 读表（HZ-03）：命中 产品代码/数据与知识/config/meter_ranges.yaml 的点位才额外调一次 OCR
-    meter_enabled: bool = True
 
     # crop-and-verify：对已判隐患且有 bbox 的子项，换模型复核一次
     verify_enabled: bool = True

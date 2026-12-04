@@ -17,10 +17,8 @@ from chem_inspect.meter import (
     evaluate,
     parse_meter_output,
 )
-from chem_inspect.pipeline import judge_frame_multi
 from chem_inspect.prompt import load_taxonomy
 from chem_inspect.rules import RuleSet
-from chem_inspect.storage import LocalBlobStore
 
 RULES = RuleSet.from_yaml(Path("产品代码/数据与知识/config/hazard_rules.yaml"))
 TAXONOMY = load_taxonomy(Path("产品代码/数据与知识/config/hazard_taxonomy.yaml"))
@@ -146,47 +144,3 @@ def _ref(point_id: str = "WH-A-03") -> FrameRef:
         captured_at=datetime.now(UTC),
         frame_uri="local://raw/T-1/a.jpg",
     )
-
-
-def test_pipeline_appends_meter_event(tmp_path: Path) -> None:
-    client = MixedClient()
-    meter = MeterConfig(entries={"WH-A-03": MeterRange(unit="MPa", normal_max=1.2)})
-    outcomes = judge_frame_multi(
-        _jpeg(),
-        frame_ref=_ref(),
-        point=None,
-        client=client,  # type: ignore[arg-type]
-        rules=RULES,
-        taxonomy=TAXONOMY,
-        store=LocalBlobStore(tmp_path / "blobs"),
-        model="fake",
-        check_items=None,
-        meter=meter,
-    )
-    assert len(outcomes) == 2
-    meter_event = outcomes[1].event.verdict
-    assert meter_event.detection_mode == "ocr"
-    assert meter_event.hazard_type == "HZ-03"
-    assert meter_event.is_hazard is True
-    assert "高于上限" in meter_event.reason
-    assert "表计读数" in (meter_event.other_observations or "")
-    assert any("读取图中仪表" in p for p in client.prompts)
-
-
-def test_pipeline_skips_meter_when_point_not_configured(tmp_path: Path) -> None:
-    client = MixedClient()
-    meter = MeterConfig(entries={"WH-A-04": MeterRange(unit="MPa", normal_max=1.2)})
-    outcomes = judge_frame_multi(
-        _jpeg(),
-        frame_ref=_ref("WH-A-03"),
-        point=None,
-        client=client,  # type: ignore[arg-type]
-        rules=RULES,
-        taxonomy=TAXONOMY,
-        store=LocalBlobStore(tmp_path / "blobs"),
-        model="fake",
-        check_items=None,
-        meter=meter,
-    )
-    assert len(outcomes) == 1
-    assert not any("读取图中仪表" in p for p in client.prompts)

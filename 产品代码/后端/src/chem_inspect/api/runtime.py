@@ -121,9 +121,6 @@ def register_runtime_routes(app: FastAPI) -> None:
                 if os.path.exists(temp):
                     os.unlink(temp)
             ctx.settings, ctx.client, ctx.model = st, client, st.active_vision_model
-            if ctx.meter:
-                from dataclasses import replace
-                ctx.meter = replace(ctx.meter, ocr_model=st.active_ocr_model)
         return public_settings(ctx.snapshot())
 
     @app.post("/api/v1/settings/test")

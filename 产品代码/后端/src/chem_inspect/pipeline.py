@@ -15,7 +15,7 @@ import json
 import logging
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -24,18 +24,19 @@ from pydantic import ValidationError
 
 from . import imaging
 from .catalog import (
+    DIMENSION_GROUPS,
     PERSON_VISIBLE,
     SCENE_REVIEW,
+    CatalogGroupMatch,
     CatalogScan,
     CatalogSelection,
+    dimension_specs,
     OpenInspection,
     prepare_text,
     valid_bbox,
 )
 from .check_items import (
-    PilotCheckItems,
     SubItemSpec,
-    build_prescreen_prompt,
     build_sub_item_prompt,
 )
 from .contracts import (
@@ -44,6 +45,7 @@ from .contracts import (
     FrameRef,
     HazardEvent,
     InspectionFinding,
+    MeterReading,
     NetworkMode,
     PrescreenOutput,
     SubItemVerdict,
@@ -54,20 +56,13 @@ from .contracts import (
 )
 from .llm.base import LLMClient, LLMResult
 from .llm.maas import MaasClient, MaasError
-from .meter import (
-    METER_PROMPT,
-    OCR_PROMPT_VERSION,
-    MeterConfig,
-    MeterDecision,
-    evaluate,
-    parse_meter_output,
-)
+from .meter import evaluate as evaluate_meter, meter_prompt, read_meter
 from .prompt import PROMPT_VERSION, build_judge_prompt, vl_categories
-from .roi import RoiConfig, crop_roi, map_norm_bbox
+from .roi import map_norm_bbox
 from .rules import RuleSet, decide, decide_sub_item, sop_ref_map
 from .sample_library import image_signature, select_references
 from .storage import LocalBlobStore
-from .verify import verify_bbox
+from .verify import VerifyResult, crop_for_verify, verify_bbox
 
 RETRY_HINT = "\n\n注意：只输出 JSON 本体，不要 markdown、不要任何解释。"
 
@@ -200,119 +195,10 @@ def _quality_outcome(
     return JudgeOutcome(event=event, raw_text="", ok=False, error=reason)
 
 
-def _meter_outcome(
-    *,
-    image_bytes: bytes,
-    frame_ref: FrameRef,
-    store: LocalBlobStore,
-    rules: RuleSet,
-    client: LLMClient,
-    model: str,
-    meter: MeterConfig,
-    network_mode: NetworkMode,
-    trace_sink: list[dict[str, Any]] | None = None,
-) -> JudgeOutcome:
-    """OCR 读表事件。模型只读数，超限由量程表判定（无表即转人工）。"""
-    event_id = new_event_id()
-    rng = meter.lookup(frame_ref.point_id)
-    img = imaging.load_image(image_bytes)
-    work = imaging.resize_long_side(img, meter.long_side)
-    work_bytes = imaging.to_jpeg(work)
-    evidence = store.save_bytes(
-        frame_ref.task_id,
-        f"{event_id}_full.jpg",
-        imaging.to_jpeg(imaging.resize_long_side(img, imaging.DEFAULT_LONG_SIDE)),
-        sub="crops",
-    )
-
-    reading = None
-    failure: str | None = None
-    res = None
-    try:
-        res = client.chat_vision(work_bytes, METER_PROMPT, model=model, json_mode=True)
-        reading = parse_meter_output(res.text)
-    except Exception as exc:  # noqa: BLE001 - 读表失败降级，不拖垮整帧
-        failure = f"读表失败：{exc}"
-
-    if reading is None:
-        decision = MeterDecision(
-            is_hazard=False,
-            reason=f"读表不可用（{failure}），请人工抄录表盘",
-            need_review=True,
-            unknown_range=True,
-        )
-    else:
-        decision = evaluate(reading, rng, min_confidence=meter.min_confidence)
-
-    _trace(
-        trace_sink,
-        "meter",
-        model=meter.ocr_model,
-        reading=reading.model_dump() if reading else None,
-        latency_ms=res.latency_ms if res else 0,
-        decision={
-            "is_hazard": decision.is_hazard,
-            "need_review": decision.need_review,
-            "unknown_range": decision.unknown_range,
-            "reason": (decision.reason or "")[:300],
-        },
-        range={
-            "unit": rng.unit,
-            "normal_min": rng.normal_min,
-            "normal_max": rng.normal_max,
-            "min": rng.min_value,
-            "max": rng.max_value,
-        }
-        if rng
-        else None,
-    )
-
-    level = rules.level_for("HZ-03")
-    verdict = Verdict(
-        is_hazard=decision.is_hazard,
-        hazard_type="HZ-03" if decision.is_hazard else None,
-        level=level if decision.is_hazard else None,
-        confidence=reading.confidence if reading else 0.0,
-        reason=decision.reason,
-        evidence_crop_uri=evidence,
-        need_manual_review=decision.need_review,
-        other_observations=(
-            f"表计读数：{reading.raw_text}（{reading.value} {reading.unit or ''}）".strip()
-            if reading
-            else ""
-        ),
-        detection_mode="ocr",
-    )
-    event = HazardEvent(
-        event_id=event_id,
-        frame_ref=frame_ref,
-        verdict=verdict,
-        engine=EngineInfo(
-            model_id=res.model if res and res.model else model,
-            prompt_version=OCR_PROMPT_VERSION,
-            rule_version=rules.version,
-            degraded=failure is not None,
-            network_mode=network_mode,
-        ),
-        usage=UsageInfo(
-            prompt_tokens=res.prompt_tokens if res else 0,
-            completion_tokens=res.completion_tokens if res else 0,
-            latency_ms=res.latency_ms if res else 0,
-        ),
-    )
-    return JudgeOutcome(
-        event=event,
-        raw_text=res.text if res else "",
-        ok=failure is None,
-        error=failure,
-    )
-
-
 def judge_frame(
     image_bytes: bytes,
     *,
     frame_ref: FrameRef,
-    point: dict[str, Any] | None,
     client: LLMClient,
     rules: RuleSet,
     taxonomy: dict[str, Any],
@@ -339,7 +225,7 @@ def judge_frame(
             work_bytes=work_bytes,
         )
 
-    prompt = build_judge_prompt(vl_categories(taxonomy), point=point)
+    prompt = build_judge_prompt(vl_categories(taxonomy))
     refs, names = sop_ref_map(taxonomy)
     event_id = new_event_id()
 
@@ -582,144 +468,111 @@ def arbitrate_outcomes(
     return outcomes
 
 
-def _prescreen_outcome(
-    *,
-    frame_ref: FrameRef,
-    store: LocalBlobStore,
-    rules: RuleSet,
-    model: str,
-    network_mode: NetworkMode,
-    prompt_version: str,
-    work: Any,
-    work_bytes: bytes,
-    anchors: tuple[tuple[str, str], ...],
-) -> JudgeOutcome:
-    """画面里没有任何已启用大类的设备：不出隐患，转人工确认点位是否匹配。"""
-    event_id = new_event_id()
-    evidence = _save_evidence(
-        store, frame_ref, event_id, work, work_bytes, None, rules.crop_min_side_px
-    )
-    names = "、".join(f"{code} {anchor}" for code, anchor in anchors)
-    verdict = Verdict(
-        is_hazard=False,
-        confidence=0.0,
-        reason=(
-            f"[预筛] 画面中未出现已启用检查项的设备（{names}），"
-            "本帧没有可判对象，请确认点位与拍摄内容是否匹配"
-        ),
-        evidence_crop_uri=evidence,
-        need_manual_review=True,
-    )
-    event = HazardEvent(
-        event_id=event_id,
-        frame_ref=frame_ref,
-        verdict=verdict,
-        engine=EngineInfo(
-            model_id=model,
-            prompt_version=prompt_version,
-            rule_version=rules.version,
-            degraded=False,
-            network_mode=network_mode,
-        ),
-        usage=UsageInfo(latency_ms=0),
-    )
-    return JudgeOutcome(event=event, raw_text="", ok=True)
-
-
-def _other_outcome(
-    *,
-    desc: str,
-    frame_ref: FrameRef,
-    store: LocalBlobStore,
-    rules: RuleSet,
-    model: str,
-    network_mode: NetworkMode,
-    prompt_version: str,
-    work: Any,
-    work_bytes: bytes,
-) -> JudgeOutcome:
-    """清单外：画面里有明细患，但不属于任何启用大类 → 出一条转人工事件。
-
-    45 项清单外的内容（电缆桥架、消防沙池、气瓶、叉车…）以前会被静默跳过，
-    预筛的 other 通道把它捞回来，宁多一条待复核，也不漏成「正常」。
-    """
-    event_id = new_event_id()
-    evidence = _save_evidence(
-        store, frame_ref, event_id, work, work_bytes, None, rules.crop_min_side_px
-    )
-    verdict = Verdict(
-        is_hazard=False,
-        confidence=0.0,
-        reason=(
-            f"[清单外·待归类] 画面中存在不属于已启用检查项的隐患：{desc}"
-            "（未纳入 45 项判定，请人工确认后补录检查项）"
-        )[:500],
-        evidence_crop_uri=evidence,
-        need_manual_review=True,
-    )
-    event = HazardEvent(
-        event_id=event_id,
-        frame_ref=frame_ref,
-        verdict=verdict,
-        engine=EngineInfo(
-            model_id=model,
-            prompt_version=prompt_version,
-            rule_version=rules.version,
-            degraded=False,
-            network_mode=network_mode,
-        ),
-        usage=UsageInfo(latency_ms=0),
-    )
-    return JudgeOutcome(event=event, raw_text=desc, ok=True)
-
-
 CATALOG_BATCH_SIZE = 12
 
 
-def _catalog_scan(client, image, model, specs, trace):
-    groups = {spec.item_code: spec.item_name for spec in specs}
+def _scan_dimensions(client, image, model, trace):
     prompt = (
-        "先观察整图，列出所有可见且适用的设备或作业大类，再定位值得放大检查的对象。"
-        + SCENE_REVIEW + PERSON_VISIBLE
-        + "定位人员、管道连接点、其他设备、安全设施、物料和环境。人员位置框应包含头肩，也可额外框出"
-        "看得到的全身、手部或危险作业区域。记录居中正对、清晰突出的用户可能关注区域 focus_regions。"
-        "优先定位远处、小块和边缘对象；远景拥挤填 needs_tiles=true。"
-        '只返回 JSON {"groups":["CI-xx"],"dimensions":{'
+        "第一轮：只观察人、机、料、环四个维度，定位对象，不匹配目录编号。"
+        "四个维度都要给出 visible、not_visible 或 unclear。"
+        "人看人员与作业；机看设备、管线及安全设施；料看物料与容器；环看场地及环境设施。"
+        "框出头肩、管线连接点和其他需放大的小目标；远景拥挤时标 needs_tiles。"
+        '仅返回 JSON {"dimensions":{'
         '"people":{"status":"visible","observation":""},"equipment":{"status":"visible","observation":""},'
         '"materials":{"status":"not_visible","observation":""},"environment":{"status":"unclear","observation":""}},'
-        '"focus_regions":[{"bbox":[x1,y1,x2,y2],"reason":""}],'
-        '"text":[{"text":"原文","kind":"scene 或 overlay","bbox":[x1,y1,x2,y2]}],'
         '"objects":[{"kind":"person 或 pipe 或 equipment 或 material 或 environment 或 safety_facility",'
-        '"group":"最相关的大类代码，目录外为空","bbox":[x1,y1,x2,y2]}],"needs_tiles":false}。'
-        "坐标归一化到 0–1000。只有明确后加的水印或图注标为 overlay。"
-        "目录类别可为空，只为有可见对象选择大类。\n"
-        + json.dumps(groups, ensure_ascii=False)
+        '"label":"对象名称","bbox":[x1,y1,x2,y2]}],'
+        '"focus_regions":[{"bbox":[x1,y1,x2,y2],"reason":""}],'
+        '"text":[{"text":"原文","kind":"scene 或 overlay","bbox":[x1,y1,x2,y2]}],"needs_tiles":false}。'
+        "坐标基于待检图，归一化到 0–1000；仅明确后加的水印或图注标为 overlay。"
     )
+    result = None
     try:
         result = client.chat_vision(image, prompt, model=model, json_mode=True)
         scan = CatalogScan.model_validate_json(_strip_fence(result.text))
-    except Exception as exc:  # noqa: BLE001 - 目录路由失败时仍执行开放识别
-        _trace(trace, "catalog", ok=False, error=str(exc)[:500])
-        return (), image, "", CatalogScan(needs_tiles=True), False
-    image, text = prepare_text(image, scan.text)
-    _trace(trace, "catalog", ok=scan.dimensions is not None,
-           groups=scan.groups, text_count=len(scan.text),
-           dimensions=scan.dimensions.model_dump() if scan.dimensions else None,
+        if scan.dimensions is None:
+            raise ValueError("缺少人机料环观察结果")
+        scan.groups = []
+        scan.objects = [obj.model_copy(update={"group": ""}) for obj in scan.objects]
+    except Exception as exc:  # noqa: BLE001 - 不阻断独立开放检查
+        _trace(trace, "dimension_scan", ok=False, prompt=prompt,
+               response=result.text[:4000] if result else "", error=str(exc)[:500])
+        return CatalogScan(needs_tiles=True), False
+    _trace(trace, "dimension_scan", ok=True, dimensions=scan.dimensions.model_dump(),
+           objects=[obj.model_dump() for obj in scan.objects],
            focus_regions=[region.model_dump() for region in scan.focus_regions if valid_bbox(region.bbox)],
-           objects=[obj.model_dump() for obj in scan.objects], needs_tiles=scan.needs_tiles,
+           needs_tiles=scan.needs_tiles, prompt=prompt, response=result.text[:4000],
+           latency_ms=result.latency_ms)
+    return scan, True
+
+
+def _match_catalog_groups(client, image, model, scan, groups, trace):
+    prompt = (
+        "第二轮：将已观察到的对象与正式大项导航匹配，可选择多个大项。"
+        "只使用导航中给出的编号；未匹配的对象保留为空，勿勉强归类。"
+        '只返回 JSON {"groups":["CI-xx"],"object_groups":{"0":"CI-xx"}}。'
+        "object_groups 的键是已观察对象的序号；可以省略。"
+        "\n大项导航：" + json.dumps(groups, ensure_ascii=False)
+        + "\n已观察对象：" + json.dumps({
+            "维度": scan.dimensions.model_dump() if scan.dimensions else {},
+            "对象": {i: obj.model_dump(exclude={"group"}) for i, obj in enumerate(scan.objects)},
+        }, ensure_ascii=False)
+    )
+    result = None
+    try:
+        result = client.chat_vision(image, prompt, model=model, json_mode=True)
+        matched = CatalogGroupMatch.model_validate_json(_strip_fence(result.text))
+        object_groups = {index: code for index, code in matched.object_groups.items()
+                         if 0 <= index < len(scan.objects) and code in groups}
+        scan.objects = [obj.model_copy(update={"group": object_groups.get(i, "")})
+                        for i, obj in enumerate(scan.objects)]
+        scan.groups = sorted((set(matched.groups) | set(object_groups.values())) & groups.keys())
+    except Exception as exc:  # noqa: BLE001 - 保留首轮观测，让补查继续
+        _trace(trace, "catalog_group_match", ok=False, prompt=prompt,
+               response=result.text[:4000] if result else "", error=str(exc)[:500])
+        return False
+    _trace(trace, "catalog_group_match", ok=True, groups=scan.groups,
+           group_names={code: groups[code] for code in scan.groups},
            prompt=prompt, response=result.text[:4000], latency_ms=result.latency_ms)
-    matched = set(scan.groups) | {obj.group for obj in scan.objects if valid_bbox(obj.bbox)}
-    candidates = [spec for spec in specs if spec.item_code in matched]
-    return candidates, image, text, scan, scan.dimensions is not None
+    return True
 
 
-def _catalog_select(client, image, model, candidates, text, trace, conf_negative_min):
+def _catalog_examples(codes, references, signature, *, include_images):
+    examples = {}
+    images = []
+    refs = {}
+    if not signature:
+        return examples, images, refs
+    for code in codes:
+        rows = select_references(references.get(code, []), signature, limit=1)
+        if not rows:
+            continue
+        row = rows[0]
+        example = {
+            "标签": row["label"][:200], "文字": row["ocr"][:240],
+            "类型": row["kind"], "已核实": row["reviewed"] == "yes",
+        }
+        if include_images:
+            try:
+                photo = imaging.load_image(Path(row["clean_path"] or row["path"]).read_bytes())
+                images.append(imaging.to_jpeg(imaging.resize_long_side(photo, 256)))
+                example["图片序号"] = len(images) + 1
+            except (OSError, ValueError):
+                pass
+        examples[code] = example
+        refs[code] = {"id": row["id"], "image_position": example.get("图片序号")}
+    return examples, images, refs
+
+
+def _catalog_select(client, image, model, candidates, text, trace, conf_negative_min, lane,
+                    references, signature, verify_enabled):
     """Screen every submitted code and retry only missing/ambiguous codes."""
     expected = {f"{spec.item_code}/{spec.sub_code}": spec for spec in candidates}
     pending = expected.copy()
     covered = {}
     judgments = {}
     results = []
+    include_images = isinstance(client, MaasClient)
     for _ in range(2):
         criteria = {
             code: list(dict.fromkeys(
@@ -728,11 +581,28 @@ def _catalog_select(client, image, model, candidates, text, trace, conf_negative
             ))
             for code, spec in pending.items()
         }
+        meter_codes = [code for code, spec in pending.items() if spec.meter_range is not None]
+        checks = {
+            code: {
+                "OCR量程": {k: v for k, v in asdict(spec.meter_range).items()
+                            if v is not None and k != "meter_id"} if spec.meter_range else None,
+                "裁切复核": bool(verify_enabled and spec.crop_verify),
+                "定位要求": spec.observation or "返回对象或异常的可见部位",
+            }
+            for code, spec in pending.items()
+        }
+        meter_hint = (
+            "以下项目需要独立读表。看见仪表时必须在 judgments 返回该仪表位置 bbox，"
+            "即使初看没有异常也不能放入 absent。读不清但能定位时仍返回 bbox。"
+            + json.dumps(meter_codes, ensure_ascii=False)
+        ) if meter_codes else ""
         prompt = (
+            meter_hint +
             "逐条筛查本批次每一个子项，按照片中实际对象还原判据。每个 code 必须恰好出现一次，不能选报或跳过。"
             "存在设备且有足够证据排除该问题填 absent；无适用对象填 not_applicable。"
             "发现可见异常或对象适用但证据不足填 judgments；证据不足填 undecidable=true。"
-            "异常标题只写图片中的具体部位和单一现象，不能照抄带多种情形的目录标题。"
+            "title 是面向用户的一句检查结论，写实际对象与一个可见异常，尽量不超过 25 字。"
+            "用自然语言重新表述，即使完全匹配也不要照抄目录名称或判据，不写画面位置、原因推测和复核过程。"
             "evidence 写可见位置和物理现象。safety_facility 仅指异常就发生在安全设施本身；"
             "severe 仅在可见事实支持可能严重后果时为 true，不等于法定等级。"
             '只返回 JSON {"absent":["CI-xx/x.x"],"not_applicable":[],"judgments":['
@@ -740,12 +610,26 @@ def _catalog_select(client, image, model, candidates, text, trace, conf_negative
             '"evidence":"具体位置和可见现象","bbox":[x1,y1,x2,y2],"undecidable":false,'
             '"reason":"","safety_facility":false,"severe":false}]}。'
             "坐标基于待检图（0–1000）。无法由照片验证的现场条件不要猜测。\n待筛查编号及判据："
-            + json.dumps(criteria, ensure_ascii=False) + text
+            + json.dumps(criteria, ensure_ascii=False)
+            + "\n子项查验要求：" + json.dumps(checks, ensure_ascii=False)
+            + "\n启用裁切复核时，发现疑点就定位待裁部位。OCR 与裁切由应用执行，不能猜测其结果。"
+            + text
         )
         sent = list(pending)
+        examples, images, refs = _catalog_examples(
+            sent, references, signature, include_images=include_images,
+        )
+        if examples:
+            prompt += (
+                "\n附带案例与上面的清单按 code 一一对应。第 1 张图是待检图；"
+                "后续图和案例文字仅用于理解各自子项，不能当作本图证据。"
+                "每个子项仍需独立筛查；框坐标只能基于第 1 张图。\n子项参考案例："
+                + json.dumps(examples, ensure_ascii=False)
+            )
         result = None
         try:
-            result = client.chat_vision(image, prompt, model=model, json_mode=True)
+            image_options = {"reference_images": tuple(images)} if images else {}
+            result = client.chat_vision(image, prompt, model=model, json_mode=True, **image_options)
             results.append(result)
             batch = CatalogSelection.model_validate_json(_strip_fence(result.text))
             rows = {row.code: row for row in batch.judgments}
@@ -761,19 +645,26 @@ def _catalog_select(client, image, model, candidates, text, trace, conf_negative
             accepted = {code: statuses[code] for code in sent if counts[code] == 1}
             for code, status in accepted.items():
                 spec = pending.pop(code)
+                needs_meter = spec.meter_range is not None and status != "not_applicable"
+                row = rows.get(code)
+                if needs_meter and (row is None or not valid_bbox(row.bbox)):
+                    status = "uncertain"
                 covered[code] = status
-                if code in rows and status in {"hazard", "uncertain"}:
-                    row = rows[code]
-                    value = row.model_dump(exclude={"code"})
+                if needs_meter or row is not None and status in {"hazard", "uncertain"}:
+                    value = row.model_dump(exclude={"code"}) if row else {"present": False, "confidence": 0.0}
                     if status == "uncertain":
-                        value.update(undecidable=True, reason=row.reason or "照片中缺少可核实的证据")
+                        value.update(undecidable=True, reason=(row.reason if row else "") or "照片中缺少可核实的证据")
                     judgments[spec] = SubItemVerdict.model_validate(value)
             error = ""
             invalid = [code for code, count in counts.items() if code not in sent or count != 1]
         except Exception as exc:  # noqa: BLE001 - unresolved codes remain pending
             accepted, invalid, error = {}, [], str(exc)[:500]
-        _trace(trace, "catalog_candidates", ok=not pending, codes=sent, checked=accepted,
-               missing=list(pending), invalid=invalid, error=error,
+            if images:
+                include_images = False
+        _trace(trace, "catalog_candidates", lane=lane, item=candidates[0].item_code,
+               item_name=candidates[0].item_name, names={code: expected[code].sub_name for code in sent},
+               ok=not pending, codes=sent, checked=accepted,
+               missing=list(pending), invalid=invalid, error=error, references=refs, checks=checks,
                prompt=prompt, response=result.text[:4000] if result else "",
                latency_ms=result.latency_ms if result else None)
         if not pending:
@@ -856,7 +747,7 @@ def _inspection_notice(*, store, frame_ref, image, model, rules, network_mode,
 
 def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
                      network_mode, trace, text, groups, matched_groups, region=None,
-                     target=None, specs=()):
+                     target=None, specs=(), dimension=None, strict_codes=False, checked_findings=()):
     identities = {f"{spec.item_code}/{spec.sub_code}": spec for spec in specs}
     route = "region" if region else "open"
     if region is None:
@@ -872,6 +763,17 @@ def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
         else:
             task += SCENE_REVIEW
         task += "关键区域模糊或遮挡时用 limitation 说明。只报告本局部中可见的疑点。"
+    if dimension:
+        task = (
+            f"只检查「{DIMENSION_GROUPS[dimension][0]}」维度。"
+            "从本维度对象检查起，逐层核对给定大类和小项。有上级线索但没有对应下级时，"
+            "补查该上级范围内确有可见证据的问题。明确匹配清单时沿用编号。"
+            "检查本次范围内的整张工作图。"
+        )
+        if dimension == "people":
+            task += PERSON_VISIBLE
+    if strict_codes:
+        task += "用户只指定了下列可选子项。仅报告这些子项的异常，每条必须填对应 code。"
     prompt = (
         task
         + "类别线索仅供参考。不要依据水印、红圈、箭头或猜测现场参数。"
@@ -881,12 +783,18 @@ def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
         "bbox 为 0–1000 坐标，无法定位时填 null。没有可见异常时 findings 为空。"
         "如果给定子项精确匹配照片事实，填写 code；同一大类里找不到匹配小项时，填写大类 group、code 为 null；"
         "如果连大类都不在正式目录，两者填 null。不得为适配类别改变照片中的现象。"
-        "title 只写实际部位和一种现象。safety_facility 仅表示异常发生于安全设施本身；"
+        "title 是面向用户的一句简短结论，只写实际对象和一种可见异常，用自然语言表述，"
+        "不要照抄清单名称或判据，不写画面位置、原因推测和复核过程。"
+        "safety_facility 仅表示异常发生于安全设施本身；"
         "severe 仅在照片中的事实支持潜在严重后果时标 true，不等于法定等级。"
         "缺少证据或必须核对作业许可、介质、工艺参数时写 limitation，可同时报告其他可见问题。类别线索："
         + json.dumps(matched_groups, ensure_ascii=False)
         + "\n正式大类：" + json.dumps(groups, ensure_ascii=False) + text
     )
+    if checked_findings:
+        prompt += "\n本路线已找到的清单异常，补查时只报告遗漏或不同位置的问题：" + json.dumps(
+            checked_findings, ensure_ascii=False,
+        )
     if identities:
         prompt += "\n可选子项：" + json.dumps({
             code: spec.sub_name for code, spec in identities.items()
@@ -903,12 +811,21 @@ def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
         except Exception as exc:  # noqa: BLE001 - 两次尝试失败后如实输出证据不足
             error = str(exc)[:500]
     _trace(trace, "region_inspection" if region else "open_inspection",
-           ok=output is not None, model=model, prompt=prompt, region=region,
+           ok=output is not None, model=model, prompt=prompt, region=region, dimension=dimension,
            target=target.kind if target else "tile" if region else None,
+           group=target.group if target else None,
+           findings=[finding.model_dump(exclude={"confidence", "bbox"}) for finding in output.findings]
+           if output else [], limitation=output.limitation if output else "",
            response=result.text[:4000] if result else "", error=error,
            latency_ms=result.latency_ms if result else None)
     findings = [finding for finding in output.findings if finding.evidence.strip()] if output else []
     limitation = output.limitation.strip() if output else ""
+    if strict_codes:
+        findings = [
+            finding for finding in findings
+            if finding.code in identities
+            and finding.group in (None, "", identities[finding.code].item_code)
+        ]
     if output and len(findings) < len(output.findings):
         limitation = limitation or "有疑点未提供照片可见证据，请核实。"
 
@@ -926,7 +843,8 @@ def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
         claimed_mapping = bool(finding.code or finding.group)
         origin = (
             "catalog_match" if spec else "group_without_subitem" if group_code and not finding.code
-            else "catalog_unresolved" if claimed_mapping else "outside_catalog"
+            else "catalog_unresolved" if claimed_mapping
+            else "dimension_without_group" if dimension else "outside_catalog"
         )
         hazard_type = finding.code if spec else name
         detection = Detection(hazard_type=hazard_type, score=finding.confidence,
@@ -948,7 +866,8 @@ def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
                 reason=finding.evidence.strip(), confidence=finding.confidence,
                 evidence_crop_uri=evidence, need_manual_review=True,
                 inspection=InspectionFinding(
-                    origin=origin, route=route, title=name, evidence=finding.evidence.strip(),
+                    origin=origin, route=route, dimension=dimension, title=name,
+                    evidence=finding.evidence.strip(),
                     safety_facility=finding.safety_facility, severe=finding.severe,
                 ),
             ),
@@ -957,10 +876,11 @@ def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
         )
         outcomes.append(JudgeOutcome(event=event))
 
-    if output is None or limitation or not region and not outcomes:
+    if output is None or limitation or not region and not dimension and not outcomes:
         origin = "open_failed" if output is None else "insufficient_evidence" if limitation else "clear"
         reason = (
-            ("局部检查" if region else "开放检查") + "未完成，请重试或人工核查。"
+            ("局部检查" if region else DIMENSION_GROUPS[dimension][0] + "维度检查" if dimension else "开放检查")
+            + "未完成，请重试或人工核查。"
             if output is None else limitation or "本图可见范围内未发现明显异常"
         )
         outcomes.append(_inspection_notice(
@@ -968,6 +888,11 @@ def _open_inspection(*, client, model, image, prepared, frame_ref, rules, store,
             network_mode=network_mode, details=InspectionFinding(origin=origin, route=route),
             reason=reason, error=(error or reason) if output is None else None,
         ))
+    if outcomes and result is not None:
+        outcomes[0].event.usage = UsageInfo(
+            prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens,
+            latency_ms=result.latency_ms,
+        )
     return outcomes
 
 
@@ -975,73 +900,29 @@ def judge_frame_multi(
     image_bytes: bytes,
     *,
     frame_ref: FrameRef,
-    point: dict[str, Any] | None,
     client: LLMClient,
     rules: RuleSet,
     taxonomy: dict[str, Any],
     store: LocalBlobStore,
     model: str,
-    check_items: PilotCheckItems | None = None,
+    direct_specs: tuple[SubItemSpec, ...] = (),
     network_mode: NetworkMode = NetworkMode.ONLINE,
     long_side: int = imaging.DEFAULT_LONG_SIDE,
     quality_gate: bool = False,
-    roi: RoiConfig | None = None,
-    meter: MeterConfig | None = None,
     verify_model: str | None = None,
+    ocr_model: str | None = None,
     trace_sink: list[dict[str, Any]] | None = None,
     catalog: tuple[SubItemSpec, ...] = (),
     references: dict[str, list[dict[str, str]]] | None = None,
     explain_findings: bool = False,
+    scoped_codes: bool = False,
 ) -> list[JudgeOutcome]:
-    """一帧多事件判定。
-
-    - 没有启用 45 项试点时，原样走旧 ``judge_frame``（向后兼容）。
-    - 启用时，每个试点子项独立调用一次模型，独立产出一条事件；
-      失败/不可判定也保留事件并强制人工复核，不静默丢失。
-    - ``quality_gate=True`` 时先过质量门禁：不合格直接「需重拍」，一次模型都不调。
-    - 分辨率按子项观察条件分档：任一子项要求近景细节（丝扣/铭牌/表盘）→ 1600。
-    - ``roi`` 命中时：从**原图**裁出该区域放大后再判，bbox 映射回整图坐标。
-    - ``meter`` 命中（该点位配了量程）时，额外跑一次 OCR 读数并追加事件，
-      超限判定由量程表完成；没配量程则只给读数 + 人工。
-    - ``verify_model`` 非空时，对有位置的疑似隐患做裁剪复核。
-      复核结论不一致或不可用时保留原发现，明确标记人工核查。
-    """
-    if catalog and check_items is None:
-        check_items = PilotCheckItems("catalog-v1", "pilot-v1", (), 8, 4)
-    if check_items is None or (not check_items.specs and not catalog):
-        outcomes = [
-            judge_frame(
-                image_bytes,
-                frame_ref=frame_ref,
-                point=point,
-                client=client,
-                rules=rules,
-                taxonomy=taxonomy,
-                store=store,
-                model=model,
-                network_mode=network_mode,
-                long_side=long_side,
-                quality_gate=quality_gate,
-            )
-        ]
-        if meter is not None and meter.lookup(frame_ref.point_id) is not None:
-            _trace(trace_sink, "meter", enabled=True, model=meter.ocr_model)
-            outcomes.append(
-                _meter_outcome(
-                    image_bytes=image_bytes,
-                    frame_ref=frame_ref,
-                    store=store,
-                    rules=rules,
-                    client=client,
-                    model=meter.ocr_model,
-                    meter=meter,
-                    network_mode=network_mode,
-                    trace_sink=trace_sink,
-                )
-            )
-        return outcomes
-
-    observation = " ".join(spec.observation for spec in check_items.specs)
+    """Run the full catalog, or inspect the explicit algorithm selected by a platform."""
+    prompt_version = "catalog-v3" if catalog else "catalog-v2"
+    concurrency = 4
+    observation = " ".join(spec.observation for spec in direct_specs)
+    if not catalog and not direct_specs:
+        raise ValueError("未配置检查目录或指定算法")
     prepared = imaging.preprocess(
         image_bytes,
         long_side=imaging.choose_long_side(observation, configured=long_side),
@@ -1074,7 +955,7 @@ def judge_frame_multi(
                 rules=rules,
                 model=model,
                 network_mode=network_mode,
-                prompt_version=check_items.prompt_version,
+                prompt_version=prompt_version,
                 quality=prepared.quality,
                 work=work,
                 work_bytes=work_bytes,
@@ -1082,169 +963,149 @@ def judge_frame_multi(
         ]
 
     original = prepared.original
-    roi_cache: dict[tuple[float, float, float, float, int], tuple[bytes, tuple[int, int, int, int]]] = {}
-
-    # ── 预筛：先问"图里有没有这类设备"，只对真的出现的大类跑子项 ──
-    # 不做这一步时，9 个子项各自都会倾向"在这张图里找到本项缺陷"，
-    # 结果是同一处缺陷被两个子项同时报出，甚至归到画面里根本没有的大类下。
-    specs: list[SubItemSpec] = list(check_items.specs)
-    extra_outcomes: list[JudgeOutcome] = []
+    group_lanes: dict[str, str] = {}
+    specs = list(direct_specs)
     catalog_image, ocr_text = work_bytes, ""
-    scan = CatalogScan()
-    scan_ok = False
-    if catalog:
-        candidates, catalog_image, ocr_text, scan, scan_ok = _catalog_scan(
-            client, work_bytes, model, catalog, trace_sink
-        )
-    if not catalog and check_items.prescreen and len(check_items.prescreen_anchors) > 1 and specs:
-        prompt = build_prescreen_prompt(check_items.prescreen_anchors)
-        prescreen_ok = False
-        present_codes: set[str] = set()
-        prescreen_error = ""
-        res = None
-        try:
-            res = client.chat_vision(work_bytes, prompt, model=model, json_mode=True)
-            parsed_prescreen = parse_prescreen_output(res.text)
-            if not parsed_prescreen.items:
-                raise ValueError("预筛输出缺少 items，不能当作「无目标」")
-        except Exception as exc:  # noqa: BLE001 - 预筛失败退回全量，不阻断判定
-            prescreen_error = f"{type(exc).__name__}: {exc}"
-        else:
-            prescreen_ok = True
-            present_codes = {i.code for i in parsed_prescreen.items if i.present}
-            _trace(
-                trace_sink,
-                "prescreen",
-                ok=True,
-                model=res.model or model,
-                latency_ms=res.latency_ms,
-                prompt=prompt[:1600],
-                response=res.text[:2000],
-                items=[
-                    {"code": i.code, "present": i.present, "reason": i.reason[:120]}
-                    for i in parsed_prescreen.items
-                ],
-                kept=sorted(present_codes),
-                skipped=sorted(
-                    {s.item_code for s in specs} - present_codes
-                ),
-            )
-            other_out: JudgeOutcome | None = None
-            if parsed_prescreen.other_present and parsed_prescreen.other_desc.strip():
-                other_out = _other_outcome(
-                    desc=parsed_prescreen.other_desc.strip(),
-                    frame_ref=frame_ref,
-                    store=store,
-                    rules=rules,
-                    model=res.model or model,
-                    network_mode=network_mode,
-                    prompt_version=check_items.prompt_version,
-                    work=work,
-                    work_bytes=work_bytes,
-                )
-                _trace(
-                    trace_sink,
-                    "prescreen_other",
-                    desc=parsed_prescreen.other_desc.strip()[:200],
-                )
-            if present_codes:
-                specs = [s for s in specs if s.item_code in present_codes]
-                if other_out is not None:
-                    extra_outcomes.append(other_out)
-            else:
-                # 没有清单内设备：若预筛报了清单外隐患，就以它为主结论（否则会被
-                # 「无判定对象」覆盖，等于把超纲内容丢掉）。
-                if other_out is not None:
-                    _trace(
-                        trace_sink,
-                        "prescreen_skip",
-                        reason="画面里没有清单内大类的设备，仅保留「清单外」结论",
-                    )
-                    return [other_out]
-                _trace(
-                    trace_sink,
-                    "prescreen_skip",
-                    reason="画面中没有已启用大类的设备，跳过全部子项调用",
-                )
-                return [
-                    _prescreen_outcome(
-                        frame_ref=frame_ref,
-                        store=store,
-                        rules=rules,
-                        model=res.model or model,
-                        network_mode=network_mode,
-                        prompt_version=check_items.prompt_version,
-                        work=work,
-                        work_bytes=work_bytes,
-                        anchors=check_items.prescreen_anchors,
-                    )
-                ]
-        if not prescreen_ok:
-            _trace(
-                trace_sink, "prescreen", ok=False, error=prescreen_error[:500],
-                model=model, prompt=prompt[:1600], response=res.text[:2000] if res else "",
-            )
-
-    def spec_payload(
-        spec: SubItemSpec,
-    ) -> tuple[bytes, tuple[int, int, int, int] | None]:
-        """返回 (送模型的字节, ROI 在原图中的矩形)。未命中 ROI 时用整帧工作图。"""
-        box = (
-            roi.lookup(frame_ref.point_id, spec.item_code, spec.sub_code)
-            if roi is not None
-            else None
-        )
-        if box is None:
-            return work_bytes, None
-        target = imaging.choose_long_side(spec.observation, configured=long_side)
-        key = (box.x1, box.y1, box.x2, box.y2, target)
-        cached = roi_cache.get(key)
-        if cached is not None:
-            return cached
-        crop, rect = crop_roi(
-            original, box, min_side=roi.min_side, max_scale=roi.max_scale
-        )
-        payload = imaging.to_jpeg(imaging.resize_long_side(crop, target))
-        roi_cache[key] = (payload, rect)
-        return payload, rect
-
     signature = image_signature(work) if references else ""
 
     initial_judgments: dict[SubItemSpec, SubItemVerdict] = {}
     batches: dict[SubItemSpec, LLMResult] = {}
     charged_batch_specs: set[SubItemSpec] = set()
 
+    def check_meter(spec: SubItemSpec, event: HazardEvent, bbox_norm, lane: str) -> None:
+        if spec.meter_range is None or (not catalog and not ocr_model):
+            return
+        verdict = event.verdict
+        inspection = verdict.inspection
+        event_id = event.event_id
+        evidence_uri = verdict.evidence_crop_uri
+        trace_fields = dict(lane=lane, item=spec.item_code, sub=spec.sub_code, name=spec.sub_name)
+        read_scale = spec.meter_range.normal_fraction is not None
+        reading = MeterReading()
+        response = None
+        error = ""
+        rect = None
+        if not ocr_model:
+            error = "未配置 OCR 读表模型"
+        elif valid_bbox(bbox_norm):
+            try:
+                crop, rect = crop_for_verify(original, bbox_norm, padding=0)
+                crop_bytes = imaging.to_jpeg(crop)
+                evidence_uri = store.save_bytes(
+                    frame_ref.task_id, f"{event_id}_meter.jpg", crop_bytes, sub="crops",
+                )
+                reading, response = read_meter(
+                    crop_bytes, client=client, model=ocr_model, read_scale=read_scale,
+                )
+            except Exception as exc:  # 读数失败保留当前小项，转待核实
+                error = str(exc)[:500]
+        else:
+            error = "未定位到可读表盘"
+        checked = evaluate_meter(reading, spec.meter_range)
+        if error:
+            checked = replace(checked, reason="表盘读数未完成，待人工核实")
+        verdict.is_hazard = checked.is_hazard
+        verdict.hazard_type = f"{spec.item_code}/{spec.sub_code}" if checked.is_hazard else None
+        verdict.level = rules.level_for(verdict.hazard_type) if checked.is_hazard else None
+        verdict.confidence = reading.confidence
+        verdict.reason = checked.reason
+        verdict.need_manual_review = checked.need_review
+        verdict.evidence_crop_uri = evidence_uri
+        if inspection:
+            inspection.origin = (
+                "catalog_match" if checked.is_hazard
+                else "insufficient_evidence" if checked.need_review else "clear"
+            )
+            inspection.title = f"{spec.item_name}读数超出小项要求" if checked.is_hazard else spec.item_name
+            inspection.evidence = checked.reason if checked.is_hazard else ""
+        if checked.is_hazard and not event.detections and bbox_norm:
+            event.detections = [Detection(
+                hazard_type=verdict.hazard_type, score=reading.confidence,
+                bbox=bbox_norm, bbox_space="norm1000",
+            )]
+        if not checked.is_hazard:
+            event.detections = []
+        if response and event.usage:
+            event.usage.prompt_tokens += response.prompt_tokens
+            event.usage.completion_tokens += response.completion_tokens
+            event.usage.latency_ms += response.latency_ms
+        _trace(trace_sink, "meter", **trace_fields, model=ocr_model, ok=not error,
+               reading=reading.model_dump(), decision={"reason": checked.reason,
+                   "is_hazard": checked.is_hazard, "need_review": checked.need_review},
+               rect=rect, evidence_url=store.web_path(evidence_uri) if evidence_uri else None, error=error,
+               prompt=meter_prompt(read_scale), response=response.text if response else "")
+
+    def verify_outcome(outcome: JudgeOutcome, spec: SubItemSpec | None) -> None:
+        verdict = outcome.event.verdict
+        box = _first_bbox(outcome)
+        if not verify_model or not outcome.ok or not verdict.is_hazard:
+            return
+        if spec and not spec.crop_verify:
+            return
+        detail = verdict.inspection
+        lane = (detail.dimension if detail else None) or group_lanes.get(verdict.check_item_code, "open")
+        if not box:
+            result = VerifyResult(False, 0, "未定位到可裁剪区域，待人工核实", available=False)
+        else:
+            result = verify_bbox(
+                image_bytes, box, client=client, model=verify_model,
+                name=spec.sub_name if spec else verdict.check_item_name or "可见疑点",
+                criteria=spec.criteria if spec else verdict.reason,
+                boundary=spec.boundary if spec else "仅核实局部可见证据",
+            )
+        evidence_uri = verdict.evidence_crop_uri
+        if result.crop_bytes:
+            evidence_uri = store.save_bytes(
+                frame_ref.task_id, f"{outcome.event.event_id}_verify.jpg",
+                result.crop_bytes, sub="crops",
+            )
+        _trace(trace_sink, "verify", lane=lane, item=verdict.check_item_code,
+               sub=verdict.sub_item_code, name=spec.sub_name if spec else verdict.check_item_name,
+               evidence_url=store.web_path(evidence_uri) if evidence_uri else None,
+               prompt=result.prompt, response=result.response[:4000],
+               model=verify_model,
+               available=result.available, confirmed=result.confirmed, confidence=result.confidence,
+               reason=result.reason[:300])
+        if not result.available:
+            verdict.need_manual_review = True
+            verdict.reason += "；二次确认不可用，转人工复核"
+        elif not result.confirmed:
+            verdict.need_manual_review = True
+            verdict.reason += f"；复核结论不一致，待人工核查。复核意见：{result.reason}"
+        else:
+            verdict.reason += f"；二次确认通过（{result.confidence:.2f}）"
+
     def run_one(spec: SubItemSpec) -> JudgeOutcome:
         event_id = new_event_id()
+        trace_fields = dict(lane=group_lanes.get(spec.item_code, "open"), item=spec.item_code,
+                            sub=spec.sub_code, name=spec.sub_name)
         prompt = build_sub_item_prompt(
-            spec, point, version=check_items.prompt_version
+            spec
         )
         if catalog or explain_findings:
             prompt += (
-                "\n在上述 JSON 增加 title（照片实际部位和一种具体异常）、"
+                "\n在上述 JSON 增加 title（面向用户的一句简短结论，写实际对象与一个可见异常，"
+                "用自然语言表述，勿照抄清单，不写画面位置、原因推测和复核过程）、"
                 "safety_facility（异常发生在安全设施本身）及 severe（可见证据支持潜在严重后果）两个布尔值。"
                 "evidence 只写图上部位和可见物理现象。不能确认的现场条件写在 reason 中并标 undecidable。"
             )
-        spec_bytes, roi_rect = spec_payload(spec)
-        if catalog:
-            prompt += ocr_text
-            if roi_rect is None:
-                spec_bytes = catalog_image
+        spec_bytes = catalog_image
+        prompt += ocr_text
         reference_rows = select_references(
             (references or {}).get(f"{spec.item_code}/{spec.sub_code}", []), signature,
         ) if signature else []
         initial = initial_judgments.get(spec)
         batch_result = batches.get(spec)
         needs_detail = initial is None or (
-            (initial.present or initial.undecidable) and (
-                roi_rect is not None or bool(reference_rows) and (
+            spec.meter_range is None and (initial.present or initial.undecidable) and (
+                bool(reference_rows) and (
                     initial.undecidable or initial.confidence < rules.conf_review or not initial.bbox
                 )
             )
         )
         if not needs_detail:
             reference_rows = []
-            spec_bytes, roi_rect = work_bytes, None
+            spec_bytes = work_bytes
         reference_images = []
         descriptions = []
         for row in reference_rows:
@@ -1264,10 +1125,8 @@ def judge_frame_multi(
                 "只报告第 1 张图可见的证据和坐标。"
                 + json.dumps(descriptions, ensure_ascii=False)
             )
-            _trace(trace_sink, "samples", sub=spec.sub_code, refs=[row["id"] for row in reference_rows])
-        if roi_rect is not None:
-            _trace(trace_sink, "roi", sub=spec.sub_code, rect=list(roi_rect))
-        evidence_img = original if roi_rect is not None else work
+            _trace(trace_sink, "samples", **trace_fields, refs=[row["id"] for row in reference_rows])
+        evidence_img = work
         res = None
         parsed: SubItemVerdict | None = None
         failure: str | None = None
@@ -1300,23 +1159,23 @@ def judge_frame_multi(
                    error=failure, fallback="保留目录初判")
             parsed = initial
             res = LLMResult(initial.model_dump_json(), batch_result.model, 0)
-            spec_bytes, roi_rect, evidence_img = work_bytes, None, work
+            spec_bytes, evidence_img = work_bytes, work
 
         detail_conflict = bool(initial and initial.present and not initial.undecidable
                                and (initial.evidence or "").strip() and parsed
                                and (not parsed.present or parsed.undecidable))
         if detail_conflict:
-            _trace(trace_sink, "judge_conflict", sub=spec.sub_code,
+            _trace(trace_sink, "judge_conflict", **trace_fields,
                    initial=initial.model_dump(), detail=parsed.model_dump())
             parsed = initial
-            spec_bytes, roi_rect, evidence_img = work_bytes, None, work
+            spec_bytes, evidence_img = work_bytes, work
 
         if res is not None and spec in charged_batch_specs and batch_result is not None:
             res = replace(res, prompt_tokens=res.prompt_tokens + batch_result.prompt_tokens,
                           completion_tokens=res.completion_tokens + batch_result.completion_tokens)
         if res is None or parsed is None:
             _trace(
-                trace_sink, "judge_error", sub=spec.sub_code, name=spec.sub_name,
+                trace_sink, "judge_error", **trace_fields,
                 model=model, error=(failure or "")[:500], prompt=prompt[:1600],
                 response=res.text[:2000] if res else "",
             )
@@ -1340,7 +1199,7 @@ def judge_frame_multi(
                 verdict=verdict,
                 engine=EngineInfo(
                     model_id=model,
-                    prompt_version=check_items.prompt_version,
+                    prompt_version=prompt_version,
                     rule_version=rules.version,
                     degraded=True,
                     network_mode=network_mode,
@@ -1367,15 +1226,11 @@ def judge_frame_multi(
         bbox_norm: list[float] | None = parsed.bbox
         if bbox_norm and not valid_bbox(tuple(bbox_norm)):
             bbox_norm = None
-        if roi_rect is not None and bbox_norm:
-            bbox_norm = map_norm_bbox(bbox_norm, roi_rect, original.size)
 
         _trace(
             trace_sink,
             "judge",
-            sub=spec.sub_code,
-            name=spec.sub_name,
-            item=spec.item_code,
+            **trace_fields,
             model=res.model or model,
             prompt=(prompt or "")[:1600],
             response=(res.text or "")[:2000],
@@ -1446,7 +1301,7 @@ def judge_frame_multi(
             verdict_reason += "；局部细查与首判不一致，待人工核查"
             verdict_review = True
 
-        if not catalog and verify_model and decision.is_hazard and bbox_norm:
+        if not catalog and verify_model and spec.crop_verify and decision.is_hazard and bbox_norm:
             vr = verify_bbox(
                 image_bytes,
                 bbox_norm,
@@ -1497,7 +1352,7 @@ def judge_frame_multi(
             verdict=verdict,
             engine=EngineInfo(
                 model_id=res.model or model,
-                prompt_version=check_items.prompt_version,
+                prompt_version=prompt_version,
                 rule_version=rules.version,
                 degraded=False,
                 network_mode=network_mode,
@@ -1509,16 +1364,9 @@ def judge_frame_multi(
                 latency_ms=res.latency_ms,
             ),
         )
+        check_meter(spec, event, bbox_norm, trace_fields["lane"])
         return JudgeOutcome(event=event, raw_text=res.text, ok=True)
 
-    def read_meter():
-        return _meter_outcome(
-            image_bytes=image_bytes, frame_ref=frame_ref, store=store, rules=rules,
-            client=client, model=meter.ocr_model, meter=meter, network_mode=network_mode,
-            trace_sink=trace_sink,
-        )
-
-    meter_required = meter is not None and meter.lookup(frame_ref.point_id) is not None
     coverage: dict[str, str] = {}
     groups: dict[str, str] = {}
     by_group: dict[str, list[SubItemSpec]] = {}
@@ -1527,7 +1375,8 @@ def judge_frame_multi(
         return [
             pool.submit(_catalog_select, client, catalog_image, model,
                         group[offset:offset + CATALOG_BATCH_SIZE], ocr_text, trace_sink,
-                        rules.conf_negative_min)
+                        rules.conf_negative_min, group_lanes.get(group[0].item_code, "open"),
+                        references or {}, signature, bool(verify_model))
             for group in grouped for offset in range(0, len(group), CATALOG_BATCH_SIZE)
         ]
 
@@ -1543,27 +1392,41 @@ def judge_frame_multi(
                 charged_batch_specs.add(next(iter(judgments)))
         return selected
 
-    with ThreadPoolExecutor(max_workers=check_items.concurrency + (2 if catalog else 0)) as pool:
-        meter_future = pool.submit(read_meter) if catalog and meter_required else None
+    workers = max(5, concurrency + 2) if catalog else concurrency
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         open_future = None
         region_futures = []
+        fallback_futures = []
         if catalog:
-            groups = {spec.item_code: spec.item_name for spec in catalog if spec.item_code != "ADDITIONAL"}
-            matched_groups = {spec.item_code: spec.item_name for spec in candidates}
-            overrides = {(spec.item_code, spec.sub_code): spec for spec in specs}
-            available = [overrides.get((spec.item_code, spec.sub_code), spec) for spec in catalog]
-            for spec in available:
-                if spec.item_code in matched_groups:
-                    by_group.setdefault(spec.item_code, []).append(spec)
-            open_future = pool.submit(
-                _open_inspection, client=client, model=model, image=catalog_image,
-                prepared=prepared, frame_ref=frame_ref, rules=rules, store=store,
-                network_mode=network_mode, trace=trace_sink, text=ocr_text, groups=groups,
-                matched_groups=matched_groups or [],
-                specs=tuple(spec for group in by_group.values() for spec in group),
+            available = catalog
+            groups = {spec.item_code: spec.item_name for spec in available if spec.item_code != "ADDITIONAL"}
+            lanes = {name: dimension_specs(available, name) for name in DIMENSION_GROUPS}
+            common = dict(
+                client=client, model=model, prepared=prepared, frame_ref=frame_ref, rules=rules,
+                store=store, network_mode=network_mode, trace=trace_sink,
             )
+            _trace(trace_sink, "five_way_dispatch", routes=[*lanes, "open"], scoped_codes=scoped_codes)
+            scene_future = pool.submit(_scan_dimensions, client, work_bytes, model, trace_sink)
+            open_future = pool.submit(
+                _open_inspection, **common, image=work_bytes, text="", groups=groups,
+                matched_groups=[], specs=available if scoped_codes else (), strict_codes=scoped_codes,
+            )
+            scan, scene_ok = scene_future.result()
+            catalog_image, ocr_text = prepare_text(work_bytes, scan.text)
+            group_ok = _match_catalog_groups(client, catalog_image, model, scan, groups, trace_sink)
+            states = {
+                name: getattr(scan.dimensions, name) for name in lanes
+            } if scan.dimensions else {}
+            matched_codes = set(groups) if scoped_codes else set(scan.groups)
+            scan_ok = scene_ok and group_ok
+            for spec in available:
+                if spec.item_code in matched_codes:
+                    by_group.setdefault(spec.item_code, []).append(spec)
+            for name, items in lanes.items():
+                for spec in items:
+                    if spec.item_code in matched_codes:
+                        group_lanes.setdefault(spec.item_code, name)
             group_futures = submit_batches(pool, by_group.values())
-
             regions = _regional_views(prepared, scan)
             _trace(trace_sink, "region_dispatch", count=len(regions),
                    tiles=sum(target is None for target, _ in regions))
@@ -1583,17 +1446,41 @@ def judge_frame_multi(
                     prepared=prepared, frame_ref=frame_ref, rules=rules, store=store,
                     network_mode=network_mode, trace=trace_sink, text="",
                     groups=groups, matched_groups={spec.item_code: spec.item_name for spec in related} or [],
-                    region=rect, target=target, specs=related,
+                    region=rect, target=target, specs=available if scoped_codes else related,
+                    strict_codes=scoped_codes,
                 ))
 
             specs = collect_batches(group_futures)
+            for name, items in lanes.items():
+                if scoped_codes and not items:
+                    continue
+                lane_groups = {spec.item_code: spec.item_name for spec in items}
+                matched = {code: title for code, title in lane_groups.items() if code in matched_codes}
+                state = states.get(name)
+                no_target = state is not None and state.status == "not_visible" and not matched
+                _trace(trace_sink, "dimension_route", lane=name, dimension=name,
+                       state=state.status if state else "unclear",
+                       groups=list(matched), group_names=matched, skipped=no_target)
+                if no_target and not scoped_codes:
+                    continue
+                fallback_futures.append(pool.submit(
+                    _open_inspection, **common, image=catalog_image, text=ocr_text,
+                    groups=lane_groups, matched_groups=matched, dimension=name,
+                    specs=items if scoped_codes else tuple(spec for spec in items if spec.item_code in matched),
+                    strict_codes=scoped_codes,
+                    checked_findings=[
+                        (judgment.title or spec.sub_name, judgment.bbox)
+                        for spec in items if (judgment := initial_judgments.get(spec))
+                        and judgment.present and not judgment.undecidable
+                    ],
+                ))
+
         _trace(
             trace_sink,
             "dispatch",
             sub_items=[spec.sub_code for spec in specs],
-            prompt_version=check_items.prompt_version,
-            concurrency=check_items.concurrency,
-            max_calls=check_items.max_calls_per_frame,
+            prompt_version=prompt_version,
+            concurrency=concurrency,
             verify_model=verify_model,
         )
 
@@ -1601,6 +1488,8 @@ def judge_frame_multi(
         if catalog:
             regional = [outcome for future in region_futures for outcome in future.result()]
             open_outcomes = open_future.result()
+            for future in fallback_futures:
+                open_outcomes.extend(future.result())
             discovered = {
                 outcome.event.verdict.check_item_code
                 for outcome in (*regional, *open_outcomes)
@@ -1615,7 +1504,40 @@ def judge_frame_multi(
                 _trace(trace_sink, "catalog_discovered_groups", groups=sorted(discovered))
                 new_specs = collect_batches(submit_batches(pool, supplementary.values()))
                 outcomes.extend(pool.map(run_one, new_specs))
+            metered = {(spec.item_code, spec.sub_code): spec for spec in available if spec.meter_range}
+            meter_found = []
+            for outcome in (*regional, *open_outcomes):
+                verdict = outcome.event.verdict
+                spec = metered.get((verdict.check_item_code, verdict.sub_item_code))
+                if spec and verdict.is_hazard:
+                    lane = verdict.inspection.dimension if verdict.inspection else None
+                    meter_found.append((spec, outcome.event, _first_bbox(outcome),
+                                        lane or group_lanes.get(spec.item_code, "open")))
+            list(pool.map(lambda args: check_meter(*args), meter_found))
+            for outcome in outcomes:
+                verdict = outcome.event.verdict
+                if (verdict.check_item_code, verdict.sub_item_code) in metered:
+                    code = f"{verdict.check_item_code}/{verdict.sub_item_code}"
+                    coverage[code] = (
+                        "hazard" if verdict.is_hazard
+                        else "uncertain" if verdict.need_manual_review else "absent"
+                    )
             outcomes.extend(regional)
+            findings = [
+                outcome for outcome in open_outcomes
+                if outcome.event.verdict.check_item_name != "未见明显异常"
+            ]
+            outcomes.extend(findings)
+            if verify_model:
+                spec_by_code = {(spec.item_code, spec.sub_code): spec for spec in available}
+                verification = [
+                    pool.submit(verify_outcome, outcome, spec_by_code.get((
+                        outcome.event.verdict.check_item_code, outcome.event.verdict.sub_item_code,
+                    )))
+                    for outcome in outcomes if outcome.ok and outcome.event.verdict.is_hazard
+                ]
+                for future in verification:
+                    future.result()
             expected = {
                 f"{spec.item_code}/{spec.sub_code}"
                 for group in by_group.values() for spec in group
@@ -1631,7 +1553,7 @@ def judge_frame_multi(
                    statuses=coverage, scan_ok=scan_ok)
             if not scan_ok or missing:
                 reason = (
-                    "首轮人、机、料、环识别未完整返回，开放识别仍已执行。" if not scan_ok
+                    "人、机、料、环定位或大项匹配未完成，已继续开放补查。" if not scan_ok
                     else f"目录中有 {len(missing)} 项未完成，请重试或人工核查。"
                 )
                 outcomes.append(_inspection_notice(
@@ -1640,17 +1562,15 @@ def judge_frame_multi(
                     details=InspectionFinding(origin="catalog_incomplete", route="catalog"),
                     reason=reason, error=reason,
                 ))
-            if scan.dimensions and any(
-                dimension["status"] == "unclear" for dimension in scan.dimensions.model_dump().values()
-            ):
+            if any(state.status == "unclear" for state in states.values()):
                 outcomes.append(_inspection_notice(
                     store=store, frame_ref=frame_ref, image=work_bytes,
                     model=model, rules=rules, network_mode=network_mode,
                     details=InspectionFinding(origin="insufficient_evidence", route="catalog"),
                     reason="照片中部分场景看不清，需要核实或补拍。",
                 ))
-            outcomes.extend(outcome for outcome in open_outcomes if not outcomes or
-                            outcome.event.verdict.check_item_name != "未见明显异常")
+            if not outcomes:
+                outcomes.extend(open_outcomes)
             for outcome in outcomes:
                 verdict = outcome.event.verdict
                 details = verdict.inspection
@@ -1672,22 +1592,23 @@ def judge_frame_multi(
                         and region.bbox[0] <= center_x <= region.bbox[2]
                         and region.bbox[1] <= center_y <= region.bbox[3]
                         for region in scan.focus_regions
-                    )
+                    ) or (not scan.focus_regions and 250 <= center_x <= 750 and 250 <= center_y <= 750)
             _trace(trace_sink, "finding_origins", findings=[
                 {"event_id": outcome.event.event_id, "origin": outcome.event.verdict.inspection.origin,
                  "route": outcome.event.verdict.inspection.route,
+                 "dimension": outcome.event.verdict.inspection.dimension,
                  "group": outcome.event.verdict.check_item_code,
                  "sub": outcome.event.verdict.sub_item_code}
                 for outcome in outcomes
                 if outcome.event.verdict.inspection is not None
             ])
-        meter_outcome = meter_future.result() if meter_future is not None else None
-    # 仲裁：同一处缺陷被多个子项同时判为隐患时，只保留最可信的一条
+
+    if catalog:
+        for lane in (*DIMENSION_GROUPS, "open"):
+            _trace(trace_sink, "lane_check_done", lane=lane)
     before = sum(1 for o in outcomes if o.ok and o.event.verdict.is_hazard)
     arbitrate_outcomes(
         outcomes,
-        iou_threshold=check_items.dedupe_iou,
-        contain_threshold=check_items.dedupe_contain,
         prefer_catalog=bool(catalog),
     )
     after = sum(1 for o in outcomes if o.ok and o.event.verdict.is_hazard)
@@ -1695,8 +1616,8 @@ def judge_frame_multi(
         _trace(
             trace_sink,
             "arbitrate",
-            iou_threshold=check_items.dedupe_iou,
-            contain_threshold=check_items.dedupe_contain,
+            iou_threshold=0.5,
+            contain_threshold=0.7,
             hazards_before=before,
             hazards_after=after,
             demoted=[
@@ -1705,42 +1626,6 @@ def judge_frame_multi(
                 if o.event.verdict.reason.startswith("[重复判定")
             ],
         )
-    if catalog and verify_model:
-        spec_by_code = {(spec.item_code, spec.sub_code): spec for spec in available}
-
-        def verify_outcome(outcome: JudgeOutcome) -> None:
-            verdict = outcome.event.verdict
-            box = _first_bbox(outcome)
-            if not outcome.ok or not verdict.is_hazard or not box:
-                return
-            spec = spec_by_code.get((verdict.check_item_code, verdict.sub_item_code))
-            result = verify_bbox(
-                image_bytes, box, client=client, model=verify_model,
-                name=spec.sub_name if spec else verdict.check_item_name or "可见疑点",
-                criteria=spec.criteria if spec else verdict.reason,
-                boundary=spec.boundary if spec else "仅核实局部可见证据",
-            )
-            _trace(trace_sink, "verify", sub=verdict.sub_item_code, model=verify_model,
-                   available=result.available, confirmed=result.confirmed, confidence=result.confidence,
-                   reason=result.reason[:300])
-            if not result.available:
-                verdict.need_manual_review = True
-                verdict.reason += "；二次确认不可用，转人工复核"
-            elif not result.confirmed:
-                verdict.need_manual_review = True
-                verdict.reason += f"；复核结论不一致，待人工核查。复核意见：{result.reason}"
-            else:
-                verdict.reason += f"；二次确认通过（{result.confidence:.2f}）"
-
-        with ThreadPoolExecutor(max_workers=check_items.concurrency) as pool:
-            list(pool.map(verify_outcome, outcomes))
-
-    if meter_outcome is not None:
-        outcomes.append(meter_outcome)
-    elif meter_required:
-        outcomes.append(read_meter())
-    if extra_outcomes:
-        outcomes.extend(extra_outcomes)
     return outcomes
 
 
@@ -1754,4 +1639,3 @@ __all__ = [
     "parse_prescreen_output",
     "parse_sub_item_output",
 ]
-

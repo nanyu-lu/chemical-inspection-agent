@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from chem_inspect.check_items import load_pilot_check_items
+from chem_inspect.catalog import catalog_specs
 from chem_inspect.contracts import FrameRef
 from chem_inspect.imaging import (
     DEFAULT_LONG_SIDE,
@@ -28,7 +28,8 @@ from chem_inspect.storage import LocalBlobStore
 
 RULES = RuleSet.from_yaml(Path("产品代码/数据与知识/config/hazard_rules.yaml"))
 TAXONOMY = load_taxonomy(Path("产品代码/数据与知识/config/hazard_taxonomy.yaml"))
-PILOT = load_pilot_check_items(Path("产品代码/数据与知识/config"))
+SPECS = tuple(spec for spec in catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml"))
+              if spec.sub_code in {"6.11", "6.13", "6.9"})
 
 
 class SpyClient:
@@ -130,7 +131,7 @@ def test_judge_frame_quality_gate_skips_model(tmp_path: Path) -> None:
     outcome = judge_frame(
         _jpeg(Image.new("RGB", (800, 600), (128, 128, 128))),
         frame_ref=_ref(),
-        point=None,
+
         client=client,  # type: ignore[arg-type]
         rules=RULES,
         taxonomy=TAXONOMY,
@@ -153,13 +154,13 @@ def test_judge_multi_quality_gate_emits_single_event(tmp_path: Path) -> None:
     outcomes = judge_frame_multi(
         _jpeg(Image.new("RGB", (800, 600), (128, 128, 128))),
         frame_ref=_ref(),
-        point=None,
+
         client=client,  # type: ignore[arg-type]
         rules=RULES,
         taxonomy=TAXONOMY,
         store=LocalBlobStore(tmp_path / "blobs"),
         model="mock-vl",
-        check_items=PILOT,
+        catalog=SPECS,
         quality_gate=True,
     )
     assert client.calls == 0
@@ -174,13 +175,13 @@ def test_quality_gate_disabled_still_calls_model(tmp_path: Path) -> None:
     outcomes = judge_frame_multi(
         _jpeg(Image.new("RGB", (800, 600), (128, 128, 128))),
         frame_ref=_ref(),
-        point=None,
+
         client=mock,
         rules=RULES,
         taxonomy=TAXONOMY,
         store=LocalBlobStore(tmp_path / "blobs"),
         model="mock-vl",
-        check_items=PILOT,
+        catalog=SPECS,
         quality_gate=False,
     )
-    assert len(outcomes) == len(PILOT.specs)
+    assert mock.calls and outcomes

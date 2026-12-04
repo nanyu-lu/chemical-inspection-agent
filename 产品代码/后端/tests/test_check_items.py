@@ -10,20 +10,19 @@ import pytest
 from PIL import Image
 from pydantic import ValidationError
 
-from chem_inspect.check_items import build_sub_item_prompt, load_pilot_check_items
+from chem_inspect.check_items import build_sub_item_prompt
+from chem_inspect.catalog import catalog_specs
 from chem_inspect.contracts import FrameRef, SubItemVerdict
-from chem_inspect.llm.mock import MockClient
 from chem_inspect.pipeline import (
-    judge_frame_multi,
     parse_sub_item_output,
 )
 from chem_inspect.prompt import load_taxonomy
 from chem_inspect.rules import RuleSet, decide_sub_item
-from chem_inspect.storage import LocalBlobStore
 
 RULES = RuleSet.from_yaml(Path("产品代码/数据与知识/config/hazard_rules.yaml"))
 TAXONOMY = load_taxonomy(Path("产品代码/数据与知识/config/hazard_taxonomy.yaml"))
-PILOT = load_pilot_check_items(Path("产品代码/数据与知识/config"))
+SPECS = tuple(spec for spec in catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml"))
+              if spec.sub_code == "6.11")
 
 
 def _image_bytes() -> bytes:
@@ -42,23 +41,10 @@ def _ref() -> FrameRef:
     )
 
 
-def test_load_pilot() -> None:
-    assert PILOT is not None
-    assert PILOT.enabled is True
-    assert len(PILOT.specs) == 9
-    assert PILOT.item_count() == 2
-    # 1 次预筛 + 9 个子项
-    assert PILOT.max_calls_per_frame == 10
-    assert PILOT.prescreen is True
-    assert {code for code, _ in PILOT.prescreen_anchors} == {"CI-06", "CI-11"}
-    assert {s.item_code for s in PILOT.specs} == {"CI-06", "CI-11"}
-    assert {s.sub_code for s in PILOT.specs} == {
-        "6.11", "6.13", "6.9", "11.1", "11.3", "11.4", "11.6", "11.7", "11.8"
-    }
 
 
 def test_prompt_contains_criteria_and_no_site_claim() -> None:
-    spec = PILOT.specs[0]
+    spec = SPECS[0]
     prompt = build_sub_item_prompt(spec)
     assert spec.criteria in prompt
     assert "不要把标注当判据" in prompt
@@ -66,7 +52,7 @@ def test_prompt_contains_criteria_and_no_site_claim() -> None:
 
 
 def _decision(output: SubItemVerdict):
-    spec = PILOT.specs[0]
+    spec = SPECS[0]
     return decide_sub_item(
         RULES,
         output,
@@ -122,40 +108,3 @@ def test_parse_sub_item_rejects_extra_fields() -> None:
         parse_sub_item_output(
             '{"present": false, "confidence": 0.1, "extra": 1}'
         )
-
-
-def test_multi_returns_nine_events(tmp_path: Path) -> None:
-    outcomes = judge_frame_multi(
-        _image_bytes(),
-        frame_ref=_ref(),
-        point=None,
-        client=MockClient(),
-        rules=RULES,
-        taxonomy=TAXONOMY,
-        store=LocalBlobStore(tmp_path / "blobs"),
-        model="mock-vl",
-        check_items=PILOT,
-    )
-    assert len(outcomes) == 9
-    assert all(o.ok for o in outcomes)
-    assert {o.event.verdict.sub_item_code for o in outcomes} == {
-        "6.11", "6.13", "6.9", "11.1", "11.3", "11.4", "11.6", "11.7", "11.8"
-    }
-    assert all(o.event.verdict.evidence_crop_uri for o in outcomes)
-    assert all(o.event.engine.prompt_version == PILOT.prompt_version for o in outcomes)
-
-
-def test_multi_falls_back_to_legacy(tmp_path: Path) -> None:
-    outcomes = judge_frame_multi(
-        _image_bytes(),
-        frame_ref=_ref(),
-        point=None,
-        client=MockClient(),
-        rules=RULES,
-        taxonomy=TAXONOMY,
-        store=LocalBlobStore(tmp_path / "blobs"),
-        model="mock-vl",
-        check_items=None,
-    )
-    assert len(outcomes) == 1
-    assert outcomes[0].event.verdict.hazard_type == "HZ-06"

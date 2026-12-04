@@ -10,12 +10,14 @@
 """
 
 import sys
+import tomllib
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve()                  # 部署与发布/desktop/
 PROJECT = ROOT.parents[1]
+VERSION = tomllib.loads((PROJECT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 
 datas = [
     (str(PROJECT / "产品代码" / "前端" / "dist"), "web/dist"),
@@ -94,7 +96,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleDisplayName": "化工巡检",
             "CFBundleName": "ChemInspect",
-            "CFBundleShortVersionString": "0.2.2",
+            "CFBundleShortVersionString": VERSION,
+            "CFBundleVersion": VERSION,
             "LSMinimumSystemVersion": "11.0",
             "NSHighResolutionCapable": True,
             "NSRequiresAquaSystemAppearance": False,

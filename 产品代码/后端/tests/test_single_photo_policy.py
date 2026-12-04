@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
+from threading import Barrier
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -48,7 +49,7 @@ def run_photo(tmp_path, client, catalog, **kwargs):
     return judge_frame_multi(
         photo(), frame_ref=FrameRef(task_id="test", point_id="GENERAL", frame_uri="test.jpg",
                                    captured_at=datetime.now(UTC)),
-        point=None, client=client, rules=RULES, taxonomy={}, store=LocalBlobStore(tmp_path),
+        client=client, rules=RULES, taxonomy={}, store=LocalBlobStore(tmp_path),
         model="stub", catalog=catalog, **kwargs,
     )
 
@@ -66,8 +67,11 @@ def test_every_matched_item_is_accounted_for_and_open_groups_are_reconciled(tmp_
 
     class Client:
         def chat_vision(self, image, prompt, **kwargs):
-            if '"dimensions"' in prompt:
-                assert all(word in prompt for word in ("人、机、料、环", "火线", "护目镜", "静电接地"))
+            if '"dimensions"' in prompt or '"groups"' in prompt:
+                if '"dimensions"' in prompt:
+                    assert "人、机、料、环" in prompt and "CI-06" not in prompt
+                else:
+                    assert "CI-06" in prompt and "大项导航" in prompt
                 body = {
                     "groups": ["CI-06"], "dimensions": DIMENSIONS,
                     "focus_regions": [{"bbox": [350, 300, 650, 650], "reason": "居中正对"}],
@@ -86,6 +90,8 @@ def test_every_matched_item_is_accounted_for_and_open_groups_are_reconciled(tmp_
                              "bbox": [420, 390, 570, 570]}] if "CI-06/6.1" in keys else []
                     body = {"judgments": hits,
                             "absent": [code for code in keys if code != "CI-06/6.1"]}
+            elif prompt.startswith("只检查"):
+                body = {"findings": []}
             else:
                 assert '"findings"' in prompt
                 body = {"findings": [
@@ -102,6 +108,9 @@ def test_every_matched_item_is_accounted_for_and_open_groups_are_reconciled(tmp_
 
     monkeypatch.setattr("chem_inspect.pipeline.verify_bbox", verify)
     outcomes = run_photo(tmp_path, Client(), catalog, trace_sink=trace, verify_model="verify")
+    phases = [row["step"] for row in trace]
+    assert phases.index("dimension_scan") < phases.index("catalog_group_match") < phases.index("catalog_candidates")
+    assert max(i for i, step in enumerate(phases) if step == "verify") < phases.index("catalog_coverage")
     coverage = next(row for row in trace if row["step"] == "catalog_coverage")
     assert coverage["ok"] and coverage["checked"] == coverage["expected"] == 14
     assert coverage["statuses"][pending_code] == "not_applicable"
@@ -127,12 +136,14 @@ def test_unchecked_catalog_items_and_unseen_conditions_do_not_turn_into_clear(tm
 
     class Client:
         def chat_vision(self, image, prompt, **kwargs):
-            if '"dimensions"' in prompt:
+            if '"dimensions"' in prompt or '"groups"' in prompt:
                 body = {"groups": ["CI-02"], "dimensions": DIMENSIONS}
             elif '"judgments"' in prompt:
                 criteria, _ = json.JSONDecoder().raw_decode(prompt.split("待筛查编号及判据：", 1)[1])
                 requested.append(list(criteria))
                 body = {"judgments": [], "not_applicable": list(criteria)[:1] if len(criteria) > 1 else []}
+            elif prompt.startswith("只检查"):
+                body = {"findings": []}
             else:
                 body = {"findings": [{"title": "壳体支撑开裂", "group": "CI-02", "confidence": .8,
                                       "evidence": "右侧壳体支撑表面有明显裂纹"}],
@@ -219,3 +230,72 @@ def test_public_cap_stable_and_admin_can_review_hidden_findings(tmp_path, monkey
             assert client.get(f"/api/v1/events/{event_id}").status_code == 404
     finally:
         reset_db()
+
+
+def test_five_routes_start_together_and_keep_a_fixed_item_scope(tmp_path):
+    target = next(spec for spec in catalog_specs(CONFIG / "sub_items_catalog.yaml")
+                  if spec.item_code == "CI-06")
+    barrier = Barrier(2, timeout=3)
+    trace = []
+    code = f"{target.item_code}/{target.sub_code}"
+
+    class Client:
+        def chat_vision(self, image, prompt, **kwargs):
+            if '"dimensions"' in prompt or prompt.startswith("独立检查整张输入图"):
+                barrier.wait()
+            if '"dimensions"' in prompt or '"groups"' in prompt:
+                body = {"groups": [], "dimensions": DIMENSIONS}
+            elif '"judgments"' in prompt:
+                body = {"judgments": [], "absent": [code]}
+            elif prompt.startswith("独立检查整张输入图"):
+                body = {"findings": [{
+                    "title": "范围外", "evidence": "地面积液",
+                    "confidence": .9, "group": "CI-02", "code": "CI-02/2.1",
+                }]}
+            else:
+                body = {"findings": []}
+            return LLMResult(json.dumps(body), "stub", 2)
+
+    outcomes = run_photo(tmp_path, Client(), (target,), scoped_codes=True, trace_sink=trace)
+    dispatch = next(row for row in trace if row["step"] == "five_way_dispatch")
+    assert dispatch["routes"] == ["people", "equipment", "materials", "environment", "open"]
+    assert all(row["ok"] for row in trace if row["step"] in {"catalog", "open_inspection"})
+    coverage = next(row for row in trace if row["step"] == "catalog_coverage")
+    assert coverage["statuses"] == {code: "absent"}
+    assert all(not outcome.event.verdict.is_hazard for outcome in outcomes)
+
+
+def test_readable_meter_is_cropped_and_checked_before_branch_completes(tmp_path):
+    spec = next(item for item in catalog_specs(CONFIG / "sub_items_catalog.yaml")
+                if item.sub_code == "17.5")
+    trace = []
+
+    class Client:
+        def chat_vision(self, image, prompt, **kwargs):
+            if kwargs.get("model") == "ocr-stub":
+                with Image.open(BytesIO(image)) as crop:
+                    assert crop.width < 800 and crop.height < 600
+                body = {"value": 2.5, "unit": "MPa", "confidence": .98,
+                        "scale_min": 0, "scale_max": 3}
+            elif '"dimensions"' in prompt or '"groups"' in prompt:
+                body = {"groups": ["CI-17"], "dimensions": DIMENSIONS}
+            elif '"judgments"' in prompt:
+                assert "独立读表" in prompt
+                checks, _ = json.JSONDecoder().raw_decode(prompt.split("子项查验要求：", 1)[1])
+                assert checks["CI-17/17.5"]["OCR量程"]["normal_fraction"] == [1 / 3, 2 / 3]
+                assert checks["CI-17/17.5"]["裁切复核"] is False
+                body = {"judgments": [{"code": "CI-17/17.5", "present": False,
+                                       "confidence": .95, "bbox": [350, 300, 550, 550]}]}
+            else:
+                body = {"findings": []}
+            return LLMResult(json.dumps(body), kwargs.get("model") or "stub", 1)
+
+    outcomes = run_photo(tmp_path, Client(), (spec,), ocr_model="ocr-stub", trace_sink=trace)
+    finding = next(result.event.verdict for result in outcomes if result.event.verdict.is_hazard)
+    assert finding.sub_item_code == "17.5" and "2.5MPa" in finding.reason
+    meter_index = next(i for i, step in enumerate(trace) if step["step"] == "meter")
+    done_index = next(i for i, step in enumerate(trace)
+                      if step["step"] == "lane_check_done" and step["lane"] == "equipment")
+    assert meter_index < done_index
+    assert trace[meter_index]["lane"] == "equipment"
+    assert trace[meter_index]["evidence_url"].endswith("_meter.jpg")

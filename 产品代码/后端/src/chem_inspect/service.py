@@ -8,23 +8,20 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
-from pathlib import Path
 from threading import RLock
 from typing import Any
 
-import yaml
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .check_items import PilotCheckItems, load_pilot_check_items
+from .catalog import catalog_specs
+from .check_items import SubItemSpec
 from .contracts import HazardEvent, InspectionFinding, NetworkMode
 from .db import Event, Frame, LLMUsage, Task, naive_utcnow
 from .llm.base import LLMClient
 from .llm.maas import MaasClient
 from .llm.mock import MockClient
-from .meter import MeterConfig
 from .prompt import load_taxonomy
-from .roi import RoiConfig
 from .rules import RuleSet
 from .settings import Settings
 from .storage import LocalBlobStore
@@ -36,24 +33,14 @@ class AppContext:
     store: LocalBlobStore
     rules: RuleSet
     taxonomy: dict[str, Any]
-    points: dict[str, dict[str, Any]]
     client: LLMClient
     model: str
-    check_items: PilotCheckItems | None = None
-    roi: RoiConfig | None = None
-    meter: MeterConfig | None = None
+    catalog: tuple[SubItemSpec, ...]
     runtime_lock: Any = field(default_factory=RLock, repr=False)
 
     def snapshot(self) -> AppContext:
         with self.runtime_lock:
             return replace(self, settings=self.settings.model_copy())
-
-
-def load_points(path: Path) -> dict[str, dict[str, Any]]:
-    if not path.exists():
-        return {}
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    return {p["id"]: p for p in data.get("points", []) if "id" in p}
 
 
 def build_client(settings: Settings) -> LLMClient:
@@ -82,7 +69,6 @@ def persist_event(
         duplicate_of = session.execute(
             select(Event.event_id)
             .where(
-                Event.point_id == event.frame_ref.point_id,
                 Event.hazard_type == verdict.hazard_type,
                 Event.is_hazard.is_(True),
                 Event.created_at >= cutoff,
@@ -143,26 +129,30 @@ def inspection_details(event: Event) -> InspectionFinding | None:
     return None
 
 
-def public_hazards(events: list[Event], rules: RuleSet) -> list[Event]:
-    """Rank displayable findings from one frame and apply the user-visible limit."""
+def rank_hazards(events: list[Event], *, require_evidence: bool = False) -> list[Event]:
+    """Prioritize model-flagged serious findings and then picture focus."""
     ranked = []
     for event in events:
         if not event.is_hazard:
             continue
         details = inspection_details(event)
-        if details and (not details.evidence.strip() or not event.evidence_uri):
+        if require_evidence and details and (not details.evidence.strip() or not event.evidence_uri):
             continue
         bbox = next((item["bbox"] for item in json.loads(event.bbox_json or "[]") if item.get("bbox")), None)
         location = (bbox[1], bbox[0], *bbox[2:]) if bbox else (float("inf"),)
         title = (details.title if details else event.check_item_name) or ""
         key = (
-            not (details and details.severe), not (details and details.safety_facility),
-            not (details and details.focus), -event.confidence,
+            not (details and details.severe), not (details and details.focus),
+            not (details and details.safety_facility), -event.confidence,
             event.check_item_code or "", event.sub_item_code or "", location, title, event.event_id,
         )
         ranked.append((key, event))
     ranked.sort(key=lambda entry: entry[0])
-    return [event for _, event in ranked[:rules.max_detections_per_frame]]
+    return [event for _, event in ranked]
+
+
+def public_hazards(events: list[Event], rules: RuleSet) -> list[Event]:
+    return rank_hazards(events, require_evidence=True)[:rules.max_detections_per_frame]
 
 
 def refresh_task(session: Session, task_id: str) -> Task | None:
@@ -213,12 +203,6 @@ def stats(session: Session) -> dict[str, Any]:
         .where(Event.is_hazard.is_(True))
         .group_by(Event.hazard_type)
     ).all()
-    by_point = session.execute(
-        select(Event.point_id, func.count())
-        .where(Event.is_hazard.is_(True))
-        .group_by(Event.point_id)
-    ).all()
-
     prompt_tokens = session.scalar(select(func.coalesce(func.sum(LLMUsage.prompt_tokens), 0))) or 0
     completion_tokens = session.scalar(
         select(func.coalesce(func.sum(LLMUsage.completion_tokens), 0))
@@ -232,7 +216,6 @@ def stats(session: Session) -> dict[str, Any]:
         "need_review": int(need_review),
         "degraded": int(degraded),
         "by_hazard_type": {k or "unknown": int(v) for k, v in by_type},
-        "by_point": {k or "unknown": int(v) for k, v in by_point},
         "usage": {
             "prompt_tokens": int(prompt_tokens),
             "completion_tokens": int(completion_tokens),
@@ -261,7 +244,6 @@ def export_rows(session: Session, limit: int = 5000) -> list[dict[str, Any]]:
         out.append(
             {
                 "事件ID": e.event_id,
-                "点位": e.point_id,
                 "检查项": e.check_item_code or "",
                 "子项": e.sub_item_code or "",
                 "隐患类别": e.hazard_type or "",
@@ -287,27 +269,15 @@ def export_rows(session: Session, limit: int = 5000) -> list[dict[str, Any]]:
 
 def build_context(settings: Settings) -> AppContext:
     cfg = settings.config_dir
-    check_items = (
-        load_pilot_check_items(cfg) if settings.check_items_pilot else None
-    )
-    roi = RoiConfig.from_yaml(cfg / "point_roi.yaml") if settings.roi_enabled else None
-    meter = (
-        MeterConfig.from_yaml(cfg / "meter_ranges.yaml")
-        if settings.meter_enabled
-        else None
-    )
-    if meter:
-        meter = replace(meter, ocr_model=settings.active_ocr_model)
+    catalog = catalog_specs(cfg / "sub_items_catalog.yaml")
+    if not catalog:
+        raise ValueError("检查目录为空或缺失")
     return AppContext(
         settings=settings,
         store=LocalBlobStore(settings.data_dir / "blobs"),
         rules=RuleSet.from_yaml(cfg / "hazard_rules.yaml"),
         taxonomy=load_taxonomy(cfg / "hazard_taxonomy.yaml"),
-        points=load_points(cfg / "points.yaml"),
         client=build_client(settings),
         model=settings.active_vision_model,
-        check_items=check_items,
-        roi=roi,
-        meter=meter,
+        catalog=catalog,
     )
-

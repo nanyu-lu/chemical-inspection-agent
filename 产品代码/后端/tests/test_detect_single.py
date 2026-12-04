@@ -43,7 +43,7 @@ def make_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             data_dir=tmp_path / "data",
             config_dir=Path("产品代码/数据与知识/config"),
             worker_enabled=False,
-            check_items_pilot=True,
+
             quality_gate_enabled=quality_gate,
         )
         payload = image_bytes if image_bytes is not None else _textured()
@@ -78,9 +78,10 @@ def _post(c: TestClient, **overrides) -> dict:
     return r.json()
 
 
-def test_normal_returns_zero(make_client) -> None:
+@pytest.mark.parametrize("algorithm", ["chem_6_11", "chem_54_1"])
+def test_normal_returns_zero(make_client, algorithm) -> None:
     with make_client() as c:
-        data = _post(c)
+        data = _post(c, type=algorithm)
     assert data["code"] == 200
     assert data["data"] == [{"value": "0", "unit": ""}]
     assert data["url"] and data["url"].startswith("http://testserver/files/")

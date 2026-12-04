@@ -37,7 +37,7 @@ def test_persistence_secret_and_snapshot(runtime):
     assert 'secret-test-value' not in result.text
     assert 'api_key' not in c.get('/api/v1/settings').json()
     assert c.get('/api/v1/health').json()['model'] == 'custom-vision'
-    assert ctx.meter.ocr_model == 'custom-ocr'
+    assert ctx.settings.active_ocr_model == 'custom-ocr'
     assert before.model != ctx.model
     assert before.settings.maas_base_url != ctx.settings.maas_base_url
     body = prefs()
@@ -83,7 +83,7 @@ def test_probe_failure_hides_provider_secrets(runtime):
 def test_model_is_saved_with_frame_and_used_by_worker(runtime, monkeypatch):
     from chem_inspect.worker import FrameWorker
     c, _ = runtime
-    task_id = c.post('/api/v1/tasks', json={'point_id': 'WH-A-03'}).json()['task_id']
+    task_id = c.post('/api/v1/tasks', json={}).json()['task_id']
     buf = BytesIO()
     Image.new('RGB', (400, 400), 'white').save(buf, format='JPEG')
     result = c.post(f'/api/v1/tasks/{task_id}/frames', data={'model': 'typed-model'},
@@ -103,7 +103,9 @@ def test_model_is_saved_with_frame_and_used_by_worker(runtime, monkeypatch):
     finally:
         worker.stop()
     assert captured['model'] == 'typed-model'
-    assert c.get(f'/api/v1/tasks/{task_id}').json()['frames'][0]['model'] == 'typed-model'
+    from chem_inspect.db import Frame, session_scope
+    with session_scope() as session:
+        assert session.get(Frame, frame_id).requested_model == 'typed-model'
 
 
 def test_probe_timeout_and_missing_key(runtime):

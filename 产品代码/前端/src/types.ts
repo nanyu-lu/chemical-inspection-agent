@@ -10,15 +10,6 @@ export interface Category {
   level?: string | null
 }
 
-export interface PointInfo {
-  id: string
-  name: string
-  zone?: string
-  location_hint?: string
-  facilities?: string[]
-  focus?: string[]
-}
-
 export interface CheckItemSubItem {
   code: string
   name: string
@@ -34,16 +25,11 @@ export interface CheckItem {
 }
 
 export interface CheckItemsConfig {
-  enabled: boolean
-  version?: string
-  prompt_version?: string
-  max_calls_per_frame?: number
   items: CheckItem[]
 }
 
 export interface AppConfig {
   categories: Category[]
-  points: PointInfo[]
   thresholds: { conf_drop: number; conf_review: number }
   criteria_confirmed: boolean
   check_items?: CheckItemsConfig
@@ -60,7 +46,6 @@ export interface Detection {
 export interface HazardEvent {
   event_id: string
   task_id: string
-  point_id: string
   hazard_type: string | null
   check_item_code?: string | null
   sub_item_code?: string | null
@@ -71,6 +56,7 @@ export interface HazardEvent {
   level?: string | null
   confidence?: number
   reason: string
+  conclusion?: string
   sop_ref?: string | null
   sop_pending?: boolean
   action?: string | null
@@ -105,7 +91,6 @@ export interface TaskFrame {
 
 export interface TaskSummary {
   task_id: string
-  point_id: string
   route_id: string | null
   robot_id: string
   source: string
@@ -127,7 +112,6 @@ export interface Stats {
   need_review: number
   degraded: number
   by_hazard_type: Record<string, number>
-  by_point: Record<string, number>
   usage: { prompt_tokens: number; completion_tokens: number; avg_latency_ms: number }
 }
 
@@ -138,7 +122,6 @@ export interface Health {
   client: string
   mock: boolean
   rules_version: string
-  points: string[]
 }
 
 export interface ReviewItem {

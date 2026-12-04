@@ -116,19 +116,30 @@ class MockClient:
         if self._remaining_failures > 0:
             self._remaining_failures -= 1
             raise MaasError("mock: upstream timeout", status_code=504)
-        text = (
-            self._verify_json
-            if "这一小块里" in prompt
-            else (
-                self._prescreen_json
-                if "预筛器" in prompt
-                else (
-                    self._sub_item_json
-                    if "只判断一个检查项" in prompt
-                    else self._vision_json
-                )
-            )
-        )
+        if '"dimensions"' in prompt:
+            text = json.dumps({"groups": [], "dimensions": {
+                name: {"status": "not_visible"}
+                for name in ("people", "equipment", "materials", "environment")
+            }})
+        elif "第二轮：将已观察到的对象" in prompt:
+            text = '{"groups":[]}'
+        elif '"judgments"' in prompt:
+            codes, _ = json.JSONDecoder().raw_decode(prompt.split("待筛查编号及判据：", 1)[1])
+            text = json.dumps({"judgments": [], "not_applicable": list(codes)})
+        elif '"findings"' in prompt:
+            findings = []
+            if prompt.startswith("独立检查整张输入图") and "用户只指定" not in prompt:
+                findings = [{
+                    "title": "通道受阻（演示结果）", "evidence": "演示结果：通道前堆放纸箱",
+                    "confidence": 0.91, "bbox": [600, 200, 900, 900],
+                }]
+            text = json.dumps({"findings": findings}, ensure_ascii=False)
+        elif "这一小块里" in prompt:
+            text = self._verify_json
+        elif "只判断一个检查项" in prompt:
+            text = self._sub_item_json
+        else:
+            text = self._vision_json
         return LLMResult(
             text=text,
             model=model or self._model,

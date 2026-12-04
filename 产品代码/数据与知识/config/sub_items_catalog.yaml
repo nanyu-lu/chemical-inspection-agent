@@ -1,8 +1,7 @@
-version: 0.1.0
-updated_at: '2026-11-15'
-source: assets/业主文档/化工巡检项目文档/巡检Agent开发训练/巡检典型问题清单.xlsx
-note: 578 条子项判据目录，原文照录（清单存在错别字，未改写）。criteria 尚未经专家确认，故 criteria_confirmed=false、enabled=false；启用前需补判据边界（什么情况不算）与
-  neg_anchor。
+version: 0.2.0
+updated_at: '2026-12-04'
+source: 典型问题清单.xlsx（主表）及既有巡检判据目录
+note: 54 大项、651 个编号小项。保留既有判据与编号，新增小项使用清单原文，判据待确认。
 known_mismatches:
 - sub_code: '3.14'
   catalog_item: CI-03
@@ -28,6 +27,11 @@ items:
     required_context: 近景，目标主体占画面 1/3 以上，清晰对焦
     enabled: false
     criteria_confirmed: false
+  - code: '1.2'
+    name: 安全阀排放口缺少防鸟网
+    criteria: 安全阀排放口缺少防鸟网
+    enabled: false
+    criteria_confirmed: false
   - code: '1.3'
     name: 安全阀阀体腐蚀明显
     criteria: 安全阀阀体出现明显锈蚀、腐蚀减薄或漆皮起泡脱落。
@@ -42,6 +46,36 @@ items:
     enabled: false
     criteria_confirmed: false
     source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
+  - code: '1.5'
+    name: 当安全阀进出口管道上设有手动切断阀时，切断阀未应铅封开或锁开
+    criteria: 当安全阀进出口管道上设有手动切断阀时，切断阀未应铅封开或锁开
+    enabled: false
+    criteria_confirmed: false
+  - code: '1.6'
+    name: 安全阀排放口被设置了盲板
+    criteria: 安全阀排放口被设置了盲板
+    enabled: false
+    criteria_confirmed: false
+  - code: '1.7'
+    name: 安全阀排放口被异物堵塞
+    criteria: 安全阀排放口被异物堵塞
+    enabled: false
+    criteria_confirmed: false
+  - code: '1.8'
+    name: 安全阀出口管道直径小于安全阀的出口直径
+    criteria: 安全阀出口管道直径小于安全阀的出口直径
+    enabled: false
+    criteria_confirmed: false
+  - code: '1.9'
+    name: 安全阀进口管道通径大于出口管道通径
+    criteria: 安全阀进口管道通径大于出口管道通径
+    enabled: false
+    criteria_confirmed: false
+  - code: '1.10'
+    name: 安全阀水平安装
+    criteria: 安全阀水平安装
+    enabled: false
+    criteria_confirmed: false
 - code: CI-02
   name: 爆破片
   sub_items:
@@ -384,6 +418,16 @@ items:
     required_context: 近景，目标主体占画面 1/3 以上，清晰对焦
     enabled: false
     criteria_confirmed: false
+  - code: '5.9'
+    name: 呼吸阀渗漏出化学品品
+    criteria: 呼吸阀渗漏出化学品品
+    enabled: false
+    criteria_confirmed: false
+  - code: '5.10'
+    name: 呼吸阀的阀座法兰之间螺栓未上全
+    criteria: 呼吸阀的阀座法兰之间螺栓未上全
+    enabled: false
+    criteria_confirmed: false
 - code: CI-06
   name: 法兰
   sub_items:
@@ -502,7 +546,7 @@ items:
     enabled: false
     criteria_confirmed: false
 - code: CI-07
-  name: 工业管道（压力管道
+  name: 工业管道
   sub_items:
   - code: '7.1'
     name: 管道机关键外观破损、变形；
@@ -595,6 +639,46 @@ items:
     enabled: false
     criteria_confirmed: false
     source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
+  - code: '7.16'
+    name: 连续使用的公用工程管道未设置止回阀
+    criteria: 连续使用的公用工程管道未设置止回阀
+    enabled: false
+    criteria_confirmed: false
+  - code: '7.17'
+    name: 常压放空管线未采取防小动物误入措施
+    criteria: 常压放空管线未采取防小动物误入措施
+    enabled: false
+    criteria_confirmed: false
+  - code: '7.18'
+    name: 储罐进出口管线未采用柔性连接
+    criteria: 储罐进出口管线未采用柔性连接
+    enabled: false
+    criteria_confirmed: false
+  - code: '7.19'
+    name: 跨越道路的可燃气体、液化烃或可燃液体管道上设置阀门或法兰
+    criteria: 跨越道路的可燃气体、液化烃或可燃液体管道上设置阀门或法兰
+    enabled: false
+    criteria_confirmed: false
+  - code: '7.20'
+    name: 膨胀节约束螺杆配套螺母未松开
+    criteria: 膨胀节约束螺杆配套螺母未松开
+    enabled: false
+    criteria_confirmed: false
+  - code: '7.21'
+    name: 尾气管道上的爆轰型阻火器前后未设置差压表用于检测前后压力
+    criteria: 尾气管道上的爆轰型阻火器前后未设置差压表用于检测前后压力
+    enabled: false
+    criteria_confirmed: false
+  - code: '7.22'
+    name: 公称直径大于25mm的可燃气体、液化烃和可燃液体管道使用螺纹连接
+    criteria: 公称直径大于25mm的可燃气体、液化烃和可燃液体管道使用螺纹连接
+    enabled: false
+    criteria_confirmed: false
+  - code: '7.23'
+    name: 金属软管扭转安装
+    criteria: 金属软管扭转安装
+    enabled: false
+    criteria_confirmed: false
 - code: CI-08
   name: 管道支承件
   sub_items:
@@ -698,6 +782,11 @@ items:
     name: 弹簧支座或吊架上临时固定销未拆除
     criteria: 弹簧支座或吊架上临时固定销未拆除
     required_context: 近景，目标主体占画面 1/3 以上，清晰对焦
+    enabled: false
+    criteria_confirmed: false
+  - code: '8.18'
+    name: 不锈钢管道与碳钢管夹或管托直接接触
+    criteria: 不锈钢管道与碳钢管夹或管托直接接触
     enabled: false
     criteria_confirmed: false
 - code: CI-09
@@ -836,6 +925,21 @@ items:
     name: 一接地夹头或夹钳位置锈蚀严重或有油污
     criteria: 一接地夹头或夹钳位置锈蚀严重或有油污
     required_context: 近景，目标主体占画面 1/3 以上，清晰对焦
+    enabled: false
+    criteria_confirmed: false
+  - code: '10.14'
+    name: 两条以上接地线接在一个接地线端子上
+    criteria: 两条以上接地线接在一个接地线端子上
+    enabled: false
+    criteria_confirmed: false
+  - code: '10.15'
+    name: 罐区储罐接地线无断接卡
+    criteria: 罐区储罐接地线无断接卡
+    enabled: false
+    criteria_confirmed: false
+  - code: '10.16'
+    name: 静电接地线使用不合格电线，未使用镀锌扁钢或裸铜导线（带），有绝缘外皮时，外皮颜色应为黄绿相间
+    criteria: 静电接地线使用不合格电线，未使用镀锌扁钢或裸铜导线（带），有绝缘外皮时，外皮颜色应为黄绿相间
     enabled: false
     criteria_confirmed: false
 - code: CI-11
@@ -1087,8 +1191,13 @@ items:
     required_context: 单帧整图可判，目标完整入画
     enabled: false
     criteria_confirmed: false
+  - code: '13.19'
+    name: 罐区防火堤伸缩缝宽度不足，且未使用非燃性柔性材料填充
+    criteria: 罐区防火堤伸缩缝宽度不足，且未使用非燃性柔性材料填充
+    enabled: false
+    criteria_confirmed: false
 - code: CI-14
-  name: 固定式可燃有毒气体城或装卸站台）
+  name: 固定式可燃有毒气体检测报警仪
   sub_items:
   - code: '14.1'
     name: 在如卸车台、灌装间等关键燃气设施区域未安装固定式报警装置
@@ -1294,6 +1403,11 @@ items:
     required_context: 单帧整图可判，目标完整入画
     enabled: false
     criteria_confirmed: false
+  - code: '16.5'
+    name: 现场磁翻板液位计下部排液处仅设置单阀
+    criteria: 现场磁翻板液位计下部排液处仅设置单阀
+    enabled: false
+    criteria_confirmed: false
 - code: CI-17
   name: 压力表
   sub_items:
@@ -1327,6 +1441,9 @@ items:
     required_context: 铭牌/标识/读数清晰可读，占画面 1/5 以上
     enabled: false
     criteria_confirmed: false
+    meter:
+      normal_fraction: [0.3333333333333333, 0.6666666666666666]
+    crop_verify: false
   - code: '17.6'
     name: 压力变送器和压力表共用同一取源接口
     criteria: 压力变送器和压力表共用同一取源接口
@@ -1472,6 +1589,11 @@ items:
     enabled: false
     criteria_confirmed: false
     source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
+  - code: '19.11'
+    name: 使用非金属软管装卸可燃液体
+    criteria: 使用非金属软管装卸可燃液体
+    enabled: false
+    criteria_confirmed: false
 - code: CI-20
   name: 化学品存储
   sub_items:
@@ -1495,6 +1617,21 @@ items:
     enabled: false
     criteria_confirmed: false
     source_note: 2026-11-15 从第三批训练文档补录，判据待专家确认
+  - code: '20.4'
+    name: 盛有液体的IBC吨桶未放置在防泄漏托盘上
+    criteria: 盛有液体的IBC吨桶未放置在防泄漏托盘上
+    enabled: false
+    criteria_confirmed: false
+  - code: '20.5'
+    name: 可燃液体的地上储罐的进出口管道没有采用柔性连接
+    criteria: 可燃液体的地上储罐的进出口管道没有采用柔性连接
+    enabled: false
+    criteria_confirmed: false
+  - code: '20.6'
+    name: 现场存在使用普通塑料瓶盛装液体介质
+    criteria: 现场存在使用普通塑料瓶盛装液体介质
+    enabled: false
+    criteria_confirmed: false
 - code: CI-21
   name: 视镜
   sub_items:
@@ -1903,6 +2040,26 @@ items:
     required_context: 单帧整图可判，目标完整入画
     enabled: false
     criteria_confirmed: false
+  - code: '24.44'
+    name: 防爆配电箱一个进线孔弹性密封圈引出多根导线
+    criteria: 防爆配电箱一个进线孔弹性密封圈引出多根导线
+    enabled: false
+    criteria_confirmed: false
+  - code: '24.45'
+    name: 防爆配电箱多余进线口未按要求进行封堵
+    criteria: 防爆配电箱多余进线口未按要求进行封堵
+    enabled: false
+    criteria_confirmed: false
+  - code: '24.46'
+    name: 防爆接线箱从上部进线
+    criteria: 防爆接线箱从上部进线
+    enabled: false
+    criteria_confirmed: false
+  - code: '24.47'
+    name: 低压配电室配电柜电缆孔洞未封堵
+    criteria: 低压配电室配电柜电缆孔洞未封堵
+    enabled: false
+    criteria_confirmed: false
 - code: CI-25
   name: 配电室
   sub_items:
@@ -1958,6 +2115,11 @@ items:
     name: 变配电室内未配备灭火器，存在火灾隐患；
     criteria: 变配电室内未配备灭火器，存在火灾隐患；
     required_context: 单帧整图可判，目标完整入画
+    enabled: false
+    criteria_confirmed: false
+  - code: '25.10'
+    name: 通入配电室的电缆沟未封堵
+    criteria: 通入配电室的电缆沟未封堵
     enabled: false
     criteria_confirmed: false
 - code: CI-26
@@ -2081,6 +2243,16 @@ items:
     name: 车间开关设在木板上；
     criteria: 车间开关设在木板上；
     required_context: 单帧整图可判，目标完整入画
+    enabled: false
+    criteria_confirmed: false
+  - code: '26.21'
+    name: 电缆铺设浸泡在水里或电缆区域有积水
+    criteria: 电缆铺设浸泡在水里或电缆区域有积水
+    enabled: false
+    criteria_confirmed: false
+  - code: '26.22'
+    name: 使用一闸多接连接用电设备
+    criteria: 使用一闸多接连接用电设备
     enabled: false
     criteria_confirmed: false
 - code: CI-27
@@ -2352,6 +2524,11 @@ items:
     name: 使用煤气罐替代乙炔瓶开展动火作业；
     criteria: 使用煤气罐替代乙炔瓶开展动火作业；
     required_context: 视频或连续多帧，覆盖完整作业过程
+    enabled: false
+    criteria_confirmed: false
+  - code: '32.6'
+    name: 电焊作业未规范佩戴焊工手套；
+    criteria: 电焊作业未规范佩戴焊工手套；
     enabled: false
     criteria_confirmed: false
 - code: CI-33
@@ -2674,8 +2851,13 @@ items:
     enabled: false
     criteria_confirmed: false
 - code: CI-35
-  name: 脚手架作业
+  name: 脚手架
   sub_items:
+  - code: '34.34'
+    name: 手动葫芦吊装作业利用管道作为锚点
+    criteria: 手动葫芦吊装作业利用管道作为锚点
+    enabled: false
+    criteria_confirmed: false
   - code: '35.1'
     name: 脚手架安装过程中人员采用抛掷方式向上传递扣件；
     criteria: 脚手架安装过程中人员采用抛掷方式向上传递扣件；
@@ -2686,6 +2868,11 @@ items:
     name: 脚手架安装过程中人员向下抛掷扣件或跳板；
     criteria: 脚手架安装过程中人员向下抛掷扣件或跳板；
     required_context: 单帧整图可判，目标完整入画
+    enabled: false
+    criteria_confirmed: false
+  - code: '35.3'
+    name: 脚手架立杆悬空
+    criteria: 脚手架立杆悬空
     enabled: false
     criteria_confirmed: false
 - code: CI-36
@@ -3165,6 +3352,16 @@ items:
     required_context: 单帧整图可判，目标完整入画
     enabled: false
     criteria_confirmed: false
+  - code: '38.54'
+    name: 氧气瓶的橡胶软管用铁丝绑扎
+    criteria: 氧气瓶的橡胶软管用铁丝绑扎
+    enabled: false
+    criteria_confirmed: false
+  - code: '38.55'
+    name: 乙炔瓶的橡胶软管用铁丝绑扎
+    criteria: 乙炔瓶的橡胶软管用铁丝绑扎
+    enabled: false
+    criteria_confirmed: false
 - code: CI-39
   name: 施工电梯
   sub_items:
@@ -3538,7 +3735,7 @@ items:
     enabled: false
     criteria_confirmed: false
 - code: CI-43
-  name: 应急消防设施
+  name: 应急消防
   sub_items:
   - code: '43.1'
     name: 消火栓被货物杜塞遮挡，取用不便；
@@ -3568,6 +3765,46 @@ items:
     name: 灭火器箱被货物堵塞遮挡，取用不便；
     criteria: 灭火器箱被货物堵塞遮挡，取用不便；
     required_context: 单帧整图可判，目标完整入画
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.6'
+    name: 应急通道被堵塞
+    criteria: 应急通道被堵塞
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.7'
+    name: 消防水带摆放散乱
+    criteria: 消防水带摆放散乱
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.8'
+    name: 疏散门出口上方未设“安全出口”疏散指示灯
+    criteria: 疏散门出口上方未设“安全出口”疏散指示灯
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.9'
+    name: 压力泡沫罐位于户外未设防晒措施
+    criteria: 压力泡沫罐位于户外未设防晒措施
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.10'
+    name: 安全出口、疏散通道被堵塞
+    criteria: 安全出口、疏散通道被堵塞
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.11'
+    name: 高处的风向标缠绕或破损
+    criteria: 高处的风向标缠绕或破损
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.12'
+    name: 沿道路两侧地上式消防栓未加装防撞护栏
+    criteria: 沿道路两侧地上式消防栓未加装防撞护栏
+    enabled: false
+    criteria_confirmed: false
+  - code: '43.13'
+    name: 消防泵进出口管线使用蝶阀，未有阀门开关标识
+    criteria: 消防泵进出口管线使用蝶阀，未有阀门开关标识
     enabled: false
     criteria_confirmed: false
 - code: CI-44
@@ -3676,5 +3913,122 @@ items:
     name: 包装有锋利菱角的货物锋利棱角朝外无保护人员可以直接靠近；
     criteria: 包装有锋利菱角的货物锋利棱角朝外无保护人员可以直接靠近；
     required_context: 单帧整图可判，目标完整入画
+    enabled: false
+    criteria_confirmed: false
+- code: CI-46
+  name: 泵
+  sub_items:
+  - code: '46.1'
+    name: 泵的联轴器、传动轮周围未设置安全防护罩或隔离措施
+    criteria: 泵的联轴器、传动轮周围未设置安全防护罩或隔离措施
+    enabled: false
+    criteria_confirmed: false
+  - code: '46.2'
+    name: 易燃介质机泵防护罩采用铁制材质
+    criteria: 易燃介质机泵防护罩采用铁制材质
+    enabled: false
+    criteria_confirmed: false
+  - code: '46.3'
+    name: 机泵润滑油缺失或不足
+    criteria: 机泵润滑油缺失或不足
+    enabled: false
+    criteria_confirmed: false
+  - code: '46.4'
+    name: 泵进出口管道未加支撑
+    criteria: 泵进出口管道未加支撑
+    enabled: false
+    criteria_confirmed: false
+  - code: '46.5'
+    name: 泵进口管道Y型过滤器安装方向朝上
+    criteria: 泵进口管道Y型过滤器安装方向朝上
+    enabled: false
+    criteria_confirmed: false
+- code: CI-47
+  name: 换热器
+  sub_items:
+  - code: '47.1'
+    name: 固定卧式设备或设施滑动端螺丝未松开
+    criteria: 固定卧式设备或设施滑动端螺丝未松开
+    enabled: false
+    criteria_confirmed: false
+- code: CI-48
+  name: 阀门（非紧急切断阀）
+  sub_items:
+  - code: '48.1'
+    name: 阀门开关指示标识不清，启闭状态不明
+    criteria: 阀门开关指示标识不清，启闭状态不明
+    enabled: false
+    criteria_confirmed: false
+- code: CI-49
+  name: 设备封头
+  sub_items:
+  - code: '49.1'
+    name: 设备封头上螺栓未紧固
+    criteria: 设备封头上螺栓未紧固
+    enabled: false
+    criteria_confirmed: false
+  - code: '49.2'
+    name: 设备封头上螺栓不匹配
+    criteria: 设备封头上螺栓不匹配
+    enabled: false
+    criteria_confirmed: false
+- code: CI-50
+  name: 电机
+  sub_items:
+  - code: '50.1'
+    name: 电机表面粉尘明显粉尘堆积
+    criteria: 电机表面粉尘明显粉尘堆积
+    enabled: false
+    criteria_confirmed: false
+  - code: '50.2'
+    name: 立式电机无防止垂直落下的异物进入通风孔的设施
+    criteria: 立式电机无防止垂直落下的异物进入通风孔的设施
+    enabled: false
+    criteria_confirmed: false
+- code: CI-51
+  name: 取样
+  sub_items:
+  - code: '51.1'
+    name: 密闭取样器未在取样箱上张贴可视化的操作规程和注意事项
+    criteria: 密闭取样器未在取样箱上张贴可视化的操作规程和注意事项
+    enabled: false
+    criteria_confirmed: false
+- code: CI-52
+  name: 受限空间
+  sub_items:
+  - code: '52.1'
+    name: 受限空间停止作业时，入口处未采取防止人员误入的措施
+    criteria: 受限空间停止作业时，入口处未采取防止人员误入的措施
+    enabled: false
+    criteria_confirmed: false
+  - code: '52.2'
+    name: 受限空间（存在火灾爆炸危险）作业时未使用防爆照明灯具
+    criteria: 受限空间（存在火灾爆炸危险）作业时未使用防爆照明灯具
+    enabled: false
+    criteria_confirmed: false
+  - code: '52.3'
+    name: 受限空间入口处未张贴安全警示标志和相关风险处置措施
+    criteria: 受限空间入口处未张贴安全警示标志和相关风险处置措施
+    enabled: false
+    criteria_confirmed: false
+- code: CI-53
+  name: 爬梯
+  sub_items:
+  - code: '53.1'
+    name: 钢直梯护笼仅三根立杆
+    criteria: 钢直梯护笼仅三根立杆
+    enabled: false
+    criteria_confirmed: false
+- code: CI-54
+  name: 工作平台
+  sub_items:
+  - code: '54.1'
+    name: 操作平台的防护栏杆下未设置踢脚板
+    criteria: 操作平台的防护栏杆下未设置踢脚板
+    enabled: false
+    criteria_confirmed: false
+  - code: '54.2'
+    name: 钢平台孔洞过大，未设置防护措施
+    criteria: 钢平台孔洞过大，未设置防护措施
     enabled: false
     criteria_confirmed: false

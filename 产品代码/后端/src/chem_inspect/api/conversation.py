@@ -10,7 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from ..catalog import catalog_specs
 from ..db import Conversation, ConversationMessage, Event, Frame, Task, naive_utcnow, session_scope
 from ..imaging import load_image, to_jpeg
 from ..llm.mock import MockClient
@@ -38,9 +37,7 @@ def choose_scope(ctx, photo, text: str, model: str) -> Scope:
         return Scope(mode="full")
     if isinstance(ctx.client, MockClient):
         return Scope(mode="clarify", label="演示模式无法理解图文范围。请配置模型 API，或只发图片进行演示。")
-    specs = catalog_specs(ctx.settings.config_dir / "sub_items_catalog.yaml")
-    if not specs and ctx.check_items:
-        specs = ctx.check_items.specs
+    specs = ctx.catalog
     options = [(s.sub_code, s.sub_name[:100]) for s in specs]
     preview = photo.copy()
     preview.thumbnail((1280, 1280))
@@ -123,7 +120,6 @@ def register_conversations(app: FastAPI, task_detail, diagnostics_allowed) -> No
     @app.post("/api/v1/conversations/send")
     async def send(
         request: Request,
-        point_id: Annotated[str, Form()],
         model: Annotated[str, Form(max_length=200)],
         text: Annotated[str, Form(max_length=4000)] = "",
         conversation_id: Annotated[str | None, Form()] = None,
@@ -134,8 +130,6 @@ def register_conversations(app: FastAPI, task_detail, diagnostics_allowed) -> No
         text, model = text.strip(), model.strip()
         if not model or not (text or files):
             raise HTTPException(400, "请填写模型并添加文字或图片")
-        if ctx.points and point_id not in ctx.points:
-            raise HTTPException(400, "未知点位")
         if len(files or []) > 10:
             raise HTTPException(400, "每次最多发送 10 张图片")
         photos = []
@@ -260,7 +254,7 @@ def register_conversations(app: FastAPI, task_detail, diagnostics_allowed) -> No
                     for i, photo in enumerate(photos)
                 ])
             if photos and scope.mode != "clarify":
-                task = Task(point_id=point_id, source="image", total_frames=len(photos))
+                task = Task(point_id="", source="image", total_frames=len(photos))
                 s.add(task)
                 s.flush()
                 m.task_id = task.id

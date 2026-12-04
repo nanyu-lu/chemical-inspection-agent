@@ -59,7 +59,7 @@ export function LiveDiagnostics({ frameId, status }: { frameId: string; status: 
   const stoppedAtPrescreen = record?.trace.some((step) => step.step === 'prescreen_skip')
   const stoppedAtQuality = record?.trace.some((step) => step.step === 'quality_gate')
   const statusLabel = record?.status === 'done' ? '已结束'
-    : record?.status === 'failed' ? '执行异常'
+    : record?.status === 'failed' ? '部分检查未完成'
     : record?.status === 'pending' ? '排队中' : '运行中'
   return (
     <section className="live-diagnostics" aria-label="管理员诊断">
@@ -68,7 +68,6 @@ export function LiveDiagnostics({ frameId, status }: { frameId: string; status: 
         <>
           <Space wrap style={{ display: 'flex', marginBlock: '8px 12px' }}>
             <Tag>{statusLabel}</Tag>
-            <Tag>{record.trace.length} 条运行记录</Tag>
             <Tag>帧 {frameId.slice(0, 8)}</Tag>
           </Space>
           {stoppedAtPrescreen && <Alert showIcon type="info" style={{ marginBottom: 16 }}
@@ -76,10 +75,10 @@ export function LiveDiagnostics({ frameId, status }: { frameId: string; status: 
             description="本帧未执行后续子项判定、二次确认和 OCR 读表。" />}
           {stoppedAtQuality && <Alert showIcon type="warning" style={{ marginBottom: 16 }}
             message="图片质量检查未通过，流程在此结束" />}
-          {record.error && <Alert showIcon type="error" style={{ marginBottom: 16 }}
-            message="执行异常" description={record.error} />}
+          {record.error && <Alert showIcon type="warning" style={{ marginBottom: 16 }}
+            message="部分检查未完成" description={[...new Set(record.error.split(/[;；]/).map((part) => part.trim()).filter(Boolean))].join("。")} />}
           {record.trace.length || record.status === 'done' || record.status === 'failed'
-            ? <FrameTrace trace={record.trace} />
+            ? <FrameTrace trace={record.trace} status={record.status} />
             : <Typography.Text type="secondary">等待首条运行记录…</Typography.Text>}
         </>
       ) : <Spin />}

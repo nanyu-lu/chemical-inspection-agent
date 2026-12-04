@@ -75,7 +75,7 @@ def main() -> int:
         "pyproject.toml",
         "产品代码/数据与知识/config/hazard_rules.yaml",
         "产品代码/数据与知识/config/hazard_taxonomy.yaml",
-        "产品代码/数据与知识/config/points.yaml",
+        "产品代码/数据与知识/config/sub_items_catalog.yaml",
     ]
     missing = [p for p in required if not (ROOT / p).exists()]
     report(FAIL if missing else PASS, "配置文件", "缺少：" + ", ".join(missing) if missing else "齐全",

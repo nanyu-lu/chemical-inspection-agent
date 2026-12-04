@@ -21,7 +21,6 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from ..check_items import PilotCheckItems, SubItemSpec
 from ..contracts import FrameRef
 from ..pipeline import judge_frame_multi, parse_sub_item_output
 
@@ -79,27 +78,6 @@ async def _download(url: str, timeout_s: float) -> bytes:
     return data
 
 
-def _pick_spec(check_items: PilotCheckItems | None, sub_code: str) -> SubItemSpec | None:
-    if check_items is None:
-        return None
-    for spec in check_items.specs:
-        if spec.sub_code == sub_code:
-            return spec
-    return None
-
-
-def _single_spec_bundle(base: PilotCheckItems, spec: SubItemSpec) -> PilotCheckItems:
-    """把试点配置裁成「只跑这一个子项」，保证一次调用只问一项。"""
-    return PilotCheckItems(
-        version=base.version,
-        prompt_version=base.prompt_version,
-        specs=(spec,),
-        max_calls_per_frame=1,
-        concurrency=1,
-        prescreen=False,
-    )
-
-
 def _audit(ctx: Any, entry: dict[str, Any]) -> None:
     """每次调用写一行 JSONL，便于回溯（平台侧也有自己的结果表）。"""
     path = Path(ctx.settings.data_dir) / "detect_single.jsonl"
@@ -117,11 +95,18 @@ def register_detect_routes(app: FastAPI) -> None:
         doc = load_type_map(ctx.settings.config_dir / "detect_single.yaml")
         entry = (doc.get("types") or {}).get(body.type)
         if not entry:
+            entry = next((
+                {"item_code": item.item_code, "sub_code": item.sub_code}
+                for item in ctx.catalog
+                if body.type == f"chem_{item.sub_code.replace('.', '_')}"
+            ), None)
+        if not entry:
             return fail(f"不支持的算法编码 type={body.type}")
 
-        spec = _pick_spec(ctx.check_items, str(entry["sub_code"]))
+        spec = next((item for item in ctx.catalog
+                     if item.item_code == entry["item_code"] and item.sub_code == str(entry["sub_code"])), None)
         if spec is None:
-            return fail(f"算法 {body.type} 未在试点中启用（{entry['sub_code']}）")
+            return fail(f"算法 {body.type} 无对应目录子项（{entry['sub_code']}）")
 
         budget = min(body.timeout, DEFAULT_PROTOCOL_TIMEOUT)
         try:
@@ -139,17 +124,16 @@ def register_detect_routes(app: FastAPI) -> None:
             outcomes = judge_frame_multi(
                 data,
                 frame_ref=frame_ref,
-                point=None,
+
                 client=ctx.client,
                 rules=ctx.rules,
                 taxonomy=ctx.taxonomy,
                 store=ctx.store,
                 model=ctx.model,
-                check_items=_single_spec_bundle(ctx.check_items, spec),
+                direct_specs=(spec,),
                 network_mode=ctx.settings.network_mode,
                 long_side=ctx.settings.max_long_side,
                 quality_gate=ctx.settings.quality_gate_enabled,
-                roi=ctx.roi,
             )
         except Exception as exc:  # noqa: BLE001 - 计算异常也不能让平台拿到假码
             return fail(f"识别异常：{exc}")
@@ -217,4 +201,3 @@ def register_detect_routes(app: FastAPI) -> None:
         if parsed.present and not verdict.is_hazard:
             return fail(f"置信度不足（{verdict.confidence:.2f}），未达判定阈值")
         return ok(_default(doc, entry, "value_normal", "0"), _default(doc, entry, "unit", ""), image_url)
-

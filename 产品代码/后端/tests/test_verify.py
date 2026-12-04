@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -11,7 +10,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from chem_inspect.check_items import load_pilot_check_items
+from chem_inspect.catalog import catalog_specs
 from chem_inspect.contracts import FrameRef
 from chem_inspect.pipeline import judge_frame_multi
 from chem_inspect.prompt import load_taxonomy
@@ -26,7 +25,8 @@ from chem_inspect.verify import (
 
 RULES = RuleSet.from_yaml(Path("产品代码/数据与知识/config/hazard_rules.yaml"))
 TAXONOMY = load_taxonomy(Path("产品代码/数据与知识/config/hazard_taxonomy.yaml"))
-PILOT = load_pilot_check_items(Path("产品代码/数据与知识/config"))
+SPECS = tuple(spec for spec in catalog_specs(Path("产品代码/数据与知识/config/sub_items_catalog.yaml"))
+              if spec.sub_code in {"6.11", "6.13", "6.9"})
 
 HAZARD_JSON = json.dumps(
     {
@@ -172,25 +172,21 @@ def _ref() -> FrameRef:
 
 
 def _run(tmp_path: Path, client, verify_model: str | None):
-    assert PILOT is not None
-    # 关闭 bbox 仲裁：本文件只验证 "裁剪-复核" 行为，mock 的 9 个子项共用同一 bbox，
-    # 开着仲裁会把它们并成一条，掩盖复核逻辑。
-    pilot = replace(PILOT, dedupe_iou=2.0)
     return judge_frame_multi(
         _frame(),
         frame_ref=_ref(),
-        point=None,
+
         client=client,
         rules=RULES,
         taxonomy=TAXONOMY,
         store=LocalBlobStore(tmp_path / "blobs"),
         model="qwen3-vl-plus",
-        check_items=pilot,
+        direct_specs=SPECS,
         verify_model=verify_model,
     )
 
 
-def test_verify_rejection_downgrades_hazard(tmp_path: Path) -> None:
+def test_verify_rejection_retains_finding_for_review(tmp_path: Path) -> None:
     reject = json.dumps(
         {"confirmed": False, "confidence": 0.15, "reason": "裁到的是背景墙"},
         ensure_ascii=False,
@@ -198,18 +194,13 @@ def test_verify_rejection_downgrades_hazard(tmp_path: Path) -> None:
     client = MixedClient(reject)
     outcomes = _run(tmp_path, client, "qwen3.5-omni-plus")
 
-    assert client.calls.count("qwen3-vl-plus") == len(PILOT.specs) + 1  # +1 次预筛
+    assert client.calls.count("qwen3-vl-plus") == len(SPECS)
     assert client.calls.count("qwen3.5-omni-plus") > 0
 
-    downgraded = [
-        o for o in outcomes if o.event.verdict.reason.startswith("[二次确认未通过]")
-    ]
-    assert downgraded, "应有子项被降级"
-    for outcome in downgraded:
-        verdict = outcome.event.verdict
-        assert verdict.is_hazard is False
-        assert verdict.need_manual_review is True
-        assert verdict.level is None
+    hazards = [outcome.event.verdict for outcome in outcomes if outcome.event.verdict.is_hazard]
+    assert hazards
+    assert all(verdict.need_manual_review and "复核结论不一致" in verdict.reason
+               for verdict in hazards)
 
 
 def test_verify_confirmation_keeps_hazard(tmp_path: Path) -> None:
@@ -227,7 +218,7 @@ def test_verify_confirmation_keeps_hazard(tmp_path: Path) -> None:
 def test_verify_disabled_makes_no_extra_calls(tmp_path: Path) -> None:
     client = MixedClient("{}")
     outcomes = _run(tmp_path, client, None)
-    assert len(client.calls) == len(PILOT.specs) + 1  # 预筛 1 次 + 9 个子项
+    assert len(client.calls) == len(SPECS)
     assert all(m == "qwen3-vl-plus" for m in client.calls)
     assert any(o.event.verdict.is_hazard for o in outcomes)
 
