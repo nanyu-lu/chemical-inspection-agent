@@ -3,7 +3,9 @@
 ; 产物：dist\chem-inspect-Setup-<版本>.exe
 
 #define MyAppName "化工巡检"
-#define MyAppVersion "0.2.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.2.7"
+#endif
 #define MyAppPublisher "Scouter"
 #define MyAppExeName "ChemInspect.exe"
 

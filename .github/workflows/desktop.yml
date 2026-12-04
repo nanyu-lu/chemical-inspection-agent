@@ -72,6 +72,8 @@ jobs:
   windows:
     name: Windows installer
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -145,7 +147,8 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 ISCC.exe" }
-          & $iscc "部署与发布\desktop\setup.iss"
+          $version = uv run --no-sync python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"
+          & $iscc "/DMyAppVersion=$version" "部署与发布\desktop\setup.iss"
 
       - uses: actions/upload-artifact@v4
         with:
